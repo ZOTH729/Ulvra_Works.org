@@ -19,7 +19,6 @@ from abyssd import download_media, inspect_media, search_media
 ROOT = Path(__file__).resolve().parent
 TEMP_ROOT = ROOT / "downloads" / "temp"
 TEMP_ROOT.mkdir(parents=True, exist_ok=True)
-COMMUNITY_DB = ROOT / "downloads" / "community.sqlite3"
 HOST = os.environ.get("ABYSSD_HOST", "127.0.0.1")
 PORT = int(os.environ.get("ABYSSD_PORT", "9393"))
 MAX_ACTIVE_JOBS = max(1, min(int(os.environ.get("ABYSSD_MAX_JOBS", "2")), 4))
@@ -32,60 +31,6 @@ executor = ThreadPoolExecutor(max_workers=MAX_ACTIVE_JOBS)
 jobs = {}
 jobs_lock = threading.RLock()
 
-
-def init_community_db():
-    COMMUNITY_DB.parent.mkdir(parents=True, exist_ok=True)
-    with sqlite3.connect(COMMUNITY_DB) as db:
-
-        # Migra o formato antigo sem apagar o restante do banco.
-        columns = {
-            row[1] for row in db.execute("PRAGMA table_info(community_now)").fetchall()
-        }
-        if columns and "source_url" not in columns:
-            db.execute("ALTER TABLE community_now RENAME TO community_now_legacy")
-
-        # Remove o histórico antigo de downloads; a rádio continua usando community_now.
-        db.execute("DROP TABLE IF EXISTS community_downloads")
-
-        # A trilha guarda apenas a URL original da plataforma, nunca um arquivo de áudio.
-        db.execute("""
-            CREATE TABLE IF NOT EXISTS community_now (
-                id INTEGER PRIMARY KEY CHECK (id = 1),
-                title TEXT NOT NULL,
-                thumbnail TEXT,
-                uploader TEXT,
-                media_type TEXT NOT NULL,
-                source_url TEXT NOT NULL,
-                updated_at TEXT NOT NULL
-            )
-        """)
-
-
-def record_community_track(job):
-    """Atualiza a faixa compartilhada guardando apenas a URL original."""
-    source_url = job.get("source_url")
-    if not source_url:
-        return
-    with sqlite3.connect(COMMUNITY_DB, timeout=10) as db:
-        db.execute("""
-            INSERT INTO community_now
-            (id, title, thumbnail, uploader, media_type, source_url, updated_at)
-            VALUES (1, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(id) DO UPDATE SET
-                title=excluded.title,
-                thumbnail=excluded.thumbnail,
-                uploader=excluded.uploader,
-                media_type=excluded.media_type,
-                source_url=excluded.source_url,
-                updated_at=excluded.updated_at
-        """, (
-            str(job.get("title") or "Mídia")[:180],
-            job.get("thumbnail"),
-            str(job.get("uploader") or "")[:180],
-            job.get("media_type") or "audio",
-            source_url,
-            utc_now(),
-        ))
 
 
 def utc_now():
@@ -292,17 +237,6 @@ def api_status(job_id):
         return jsonify({"job": public_job(job)})
 
 
-@app.get("/api/community/now")
-def api_community_now():
-    with sqlite3.connect(COMMUNITY_DB, timeout=10) as db:
-        db.row_factory = sqlite3.Row
-        row = db.execute("""
-            SELECT title, thumbnail, uploader, media_type, source_url, updated_at
-            FROM community_now WHERE id = 1
-        """).fetchone()
-    return jsonify({"track": dict(row) if row else None})
-
-
 @app.get("/api/file/<job_id>")
 def api_file(job_id):
     with jobs_lock:
@@ -312,10 +246,6 @@ def api_file(job_id):
         path = Path(job["file_path"])
         if not path.is_file():
             return jsonify({"error": "Arquivo não encontrado."}), 404
-    try:
-        record_community_track(job)
-    except Exception:
-        app.logger.exception("Não foi possível registrar a atividade da comunidade")
     response = send_file(path, as_attachment=True, download_name=path.name)
     response.call_on_close(lambda: remove_job_files(job_id))
     return response
@@ -327,7 +257,6 @@ def request_too_large(_error):
 
 
 if __name__ == "__main__":
-    init_community_db()
     shutil.rmtree(ROOT / "downloads" / "community_now", ignore_errors=True)
     cleanup_orphaned_temp_dirs()
     threading.Thread(target=cleanup_loop, daemon=True, name="abyssd-cleanup").start()
