@@ -344,11 +344,6 @@ def api_community():
     return jsonify({"items": [dict(row) for row in rows]})
 
 
-@app.get("/api/history")
-def api_history():
-    with jobs_lock:
-        recent = sorted(jobs.values(), key=lambda item: item["created_ts"], reverse=True)[:30]
-        return jsonify({"items": [public_job(job) for job in recent]})
 
 
 @app.get("/api/file/<job_id>")
