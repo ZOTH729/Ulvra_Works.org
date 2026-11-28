@@ -1,0 +1,148 @@
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+:root {
+    color-scheme: light;
+    font-family: Arial, Helvetica, sans-serif;
+    color: #202124;
+    background: #f7f7f8;
+}
+
+body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.site-header {
+    min-height: 68px;
+    padding: 0 7%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #fff;
+    border-bottom: 1px solid #e8e8eb;
+}
+
+.brand {
+    color: inherit;
+    font-size: 19px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.header-label {
+    color: #777;
+    font-size: 13px;
+}
+
+.container {
+    width: min(86%, 1050px);
+    margin: 64px auto;
+    flex: 1;
+}
+
+.intro {
+    margin-bottom: 32px;
+}
+
+.intro h1 {
+    margin-bottom: 9px;
+    font-size: 29px;
+    line-height: 1.2;
+}
+
+.intro p,
+.project-card p {
+    color: #737373;
+    font-size: 15px;
+    line-height: 1.5;
+}
+
+.project-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+}
+
+.project-card {
+    min-height: 190px;
+    padding: 25px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: #fff;
+    border: 1px solid #e5e5e8;
+    border-radius: 9px;
+}
+
+.project-index {
+    color: #888;
+    font-size: 12px;
+}
+
+.project-card h2 {
+    margin: 13px 0 8px;
+    font-size: 21px;
+}
+
+.project-link {
+    margin-top: 25px;
+    padding-top: 15px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-top: 1px solid #eee;
+    color: #303030;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.project-link:hover {
+    color: #666;
+}
+
+.project-link:focus-visible,
+.brand:focus-visible {
+    outline: 2px solid #555;
+    outline-offset: 4px;
+}
+
+.project-link span:last-child {
+    font-size: 19px;
+}
+
+.site-footer {
+    padding: 22px 7%;
+    background: #fff;
+    border-top: 1px solid #e8e8eb;
+    text-align: center;
+}
+
+.site-footer p {
+    color: #888;
+    font-size: 12px;
+}
+
+@media (max-width: 650px) {
+    .site-header {
+        padding: 0 6%;
+    }
+
+    .container {
+        width: 88%;
+        margin: 40px auto;
+    }
+
+    .project-list {
+        grid-template-columns: 1fr;
+    }
+
+    .project-card {
+        min-height: 175px;
+    }
+}
