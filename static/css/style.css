@@ -56,3 +56,70 @@
     filter: none;
   }
 }
+
+
+/* Microinteracoes e movimento: fallback amplo para navegadores modernos */
+:root { --motion-fast: 160ms; --motion-base: 240ms; --motion-slow: 420ms; }
+@media (hover: hover) and (pointer: fine) {
+  .icon-button:hover, .search-submit:hover, .url-submit:hover,
+  .primary-button:hover, .preview-button:hover, .prepare-button:hover,
+  .text-button:hover {
+    transform: translateY(-2px);
+  }
+  .media-card:hover .media-cover img,
+  .community-card:hover .community-cover img,
+  .history-card:hover .history-cover img {
+    transform: scale(1.045);
+  }
+}
+.icon-button, .search-submit, .url-submit, .primary-button,
+.preview-button, .prepare-button, .text-button, .download-ready-button {
+  transition: transform var(--motion-fast) ease, background-color var(--motion-base) ease,
+    border-color var(--motion-base) ease, box-shadow var(--motion-base) ease, color var(--motion-base) ease;
+}
+.media-cover img, .community-cover img, .history-cover img {
+  transition: transform 420ms cubic-bezier(.2,.7,.2,1);
+}
+.icon-button:active, .search-submit:active, .url-submit:active,
+.primary-button:active, .preview-button:active, .prepare-button:active {
+  transform: scale(.97);
+}
+.icon-button:focus-visible, .search-submit:focus-visible, .url-submit:focus-visible,
+.primary-button:focus-visible, .preview-button:focus-visible, .prepare-button:focus-visible,
+.text-button:focus-visible {
+  outline: 2px solid var(--accent-hover);
+  outline-offset: 3px;
+}
+.ui-icon {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  vertical-align: -3px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon-button .ui-icon { width: 18px; height: 18px; }
+.preview-button, .prepare-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.empty-icon .ui-icon { width: 27px; height: 27px; }
+.toast { animation: abyss-toast-in 220ms ease both; }
+@keyframes abyss-toast-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes abyss-section-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.content-section:not([hidden]) { animation: abyss-section-in 360ms ease both; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
