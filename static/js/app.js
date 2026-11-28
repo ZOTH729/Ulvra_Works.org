@@ -308,6 +308,9 @@ async function loadCommunity() {
 }
 function setTheme(theme) {
   document.documentElement.dataset.theme = theme;
+  const toggle = $("#themeToggle");
+  toggle.replaceChildren(icon(theme === "light" ? "moon" : "sun"));
+  toggle.setAttribute("aria-label", theme === "light" ? "Ativar tema escuro" : "Ativar tema claro");
   localStorage.setItem("abyssd-theme", theme);
   document.querySelector('meta[name="theme-color"]').content = theme === "light" ? "#f5f5f7" : "#101014";
 }
