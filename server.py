@@ -23,7 +23,7 @@ COMMUNITY_DB = ROOT / "downloads" / "community.sqlite3"
 HOST = os.environ.get("ABYSSD_HOST", "127.0.0.1")
 PORT = int(os.environ.get("ABYSSD_PORT", "9393"))
 MAX_ACTIVE_JOBS = max(1, min(int(os.environ.get("ABYSSD_MAX_JOBS", "2")), 4))
-JOB_TTL_SECONDS = int(os.environ.get("ABYSSD_JOB_TTL", "2700"))
+JOB_TTL_SECONDS = int(os.environ.get("ABYSSD_JOB_TTL", "600"))
 ALLOWED_HOSTS = ("youtube.com", "youtu.be", "soundcloud.com")
 
 app = Flask(__name__, static_folder="static", static_url_path="/static")
@@ -136,14 +136,27 @@ def cleanup_loop():
     while True:
         time.sleep(60)
         cutoff = time.time() - JOB_TTL_SECONDS
+
         with jobs_lock:
             expired = [
                 job_id for job_id, job in jobs.items()
                 if job["status"] in ("completed", "failed")
                 and job.get("created_ts", 0) < cutoff
             ]
+
         for job_id in expired:
             remove_job_files(job_id)
+
+        # Remove pastas temporárias órfãs ou expiradas.
+        for folder in TEMP_ROOT.iterdir():
+            try:
+                if folder.is_dir() and folder.stat().st_mtime < cutoff:
+                    shutil.rmtree(folder)
+            except OSError:
+                app.logger.warning(
+                    "Não foi possível limpar diretório temporário: %s",
+                    folder
+                )
 
 
 def run_download(job_id, url, folder, media_type, quality, audio_format):
