@@ -123,3 +123,154 @@
     transition-duration: .01ms !important;
   }
 }
+
+
+/* Abyssd 3D layer: profundidade, luz ambiente e movimento leve */
+.app-shell { position: relative; isolation: isolate; }
+.app-shell::before {
+  content: "";
+  position: fixed;
+  inset: -18%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 12% 18%, rgba(139,92,246,.105), transparent 34%),
+    radial-gradient(ellipse at 88% 42%, rgba(75,55,160,.09), transparent 31%),
+    radial-gradient(ellipse at 48% 100%, rgba(88,58,170,.07), transparent 38%);
+  transform: translate3d(0,0,-1px);
+  animation: abyss-ambient-drift 18s ease-in-out infinite alternate;
+}
+.welcome-section { perspective: 1100px; transform-style: preserve-3d; isolation: isolate; }
+.welcome-section::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: clamp(90px, 13vw, 172px);
+  aspect-ratio: 1;
+  right: 40%;
+  top: 18%;
+  border-radius: 38% 62% 57% 43% / 43% 38% 62% 57%;
+  background:
+    radial-gradient(circle at 30% 25%, rgba(255,255,255,.9), transparent 9%),
+    radial-gradient(circle at 35% 30%, #c4a7ff 0, #8b5cf6 24%, #4c2a9b 57%, rgba(30,17,60,.08) 72%);
+  box-shadow: inset -13px -16px 28px rgba(8,5,20,.48), inset 7px 8px 18px rgba(255,255,255,.18), 0 18px 55px rgba(110,70,220,.24);
+  filter: saturate(1.08);
+  opacity: .42;
+  transform: translate3d(0,0,24px) rotateX(18deg) rotateY(-24deg);
+  animation: abyss-orb-float 9s ease-in-out infinite;
+  pointer-events: none;
+}
+.welcome-copy-block { transform: translateZ(18px); }
+.welcome-copy-block h1 { text-shadow: 0 8px 28px rgba(139,92,246,.12); }
+.search-box {
+  position: relative;
+  transform: perspective(1000px) rotateY(-2deg) rotateX(1deg) translateZ(12px);
+  transform-style: preserve-3d;
+  box-shadow: 0 24px 55px rgba(0,0,0,.22), 0 1px 0 rgba(255,255,255,.045) inset;
+  transition: transform 420ms cubic-bezier(.2,.7,.2,1), box-shadow 420ms ease, border-color 300ms ease;
+}
+.search-panel, .url-row { transform: translateZ(8px); }
+.content-section { perspective: 1200px; }
+.media-card, .community-card, .history-card, .preview-card, .selected-card {
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  box-shadow: 0 10px 24px rgba(0,0,0,.10), 0 1px 0 rgba(255,255,255,.035) inset;
+  animation: abyss-card-arrive 560ms cubic-bezier(.2,.75,.25,1) both;
+}
+.media-card { transform: perspective(900px) rotateX(.35deg) translateZ(0); }
+.media-cover, .community-cover, .history-cover, .preview-cover {
+  transform: translateZ(8px);
+  box-shadow: 0 8px 20px rgba(0,0,0,.16);
+}
+.media-card h3, .media-card > p, .media-card-actions,
+.community-copy, .history-copy { transform: translateZ(5px); }
+.preview-card, .selected-card {
+  box-shadow: 0 20px 48px rgba(0,0,0,.15), 0 1px 0 rgba(255,255,255,.04) inset;
+}
+.preview-details, .selected-info { transform: translateZ(10px); }
+.brand-mark {
+  box-shadow: 0 7px 20px rgba(139,92,246,.27), inset 0 1px 0 rgba(255,255,255,.25);
+  transform: perspective(300px) rotateY(-12deg) rotateX(5deg);
+  transition: transform 350ms ease, box-shadow 350ms ease;
+}
+.icon-button, .search-submit, .url-submit, .primary-button, .preview-button, .prepare-button, .text-button {
+  transform-style: preserve-3d;
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--accent) 35%, transparent), 0 7px 15px rgba(0,0,0,.10);
+}
+.live-indicator i { animation: abyss-live-pulse 2.4s ease-in-out infinite; }
+.empty-icon { display: inline-grid; place-items: center; transform: translateZ(10px); animation: abyss-icon-hover 4s ease-in-out infinite; }
+.toast { backdrop-filter: blur(16px); }
+:root[data-theme="light"] .app-shell::before {
+  background:
+    radial-gradient(ellipse at 12% 18%, rgba(139,92,246,.09), transparent 34%),
+    radial-gradient(ellipse at 88% 42%, rgba(75,55,160,.055), transparent 31%);
+}
+:root[data-theme="light"] .media-card,
+:root[data-theme="light"] .community-card,
+:root[data-theme="light"] .history-card,
+:root[data-theme="light"] .preview-card,
+:root[data-theme="light"] .selected-card {
+  box-shadow: 0 12px 30px rgba(35,25,65,.075), 0 1px 0 rgba(255,255,255,.8) inset;
+}
+@media (hover: hover) and (pointer: fine) {
+  .search-box:hover {
+    transform: perspective(1000px) rotateY(0deg) rotateX(0deg) translate3d(0,-5px,18px);
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+    box-shadow: 0 30px 65px rgba(0,0,0,.25), 0 0 0 1px rgba(139,92,246,.08);
+  }
+  .media-card:hover {
+    transform: perspective(900px) rotateX(2deg) rotateY(-1.5deg) translate3d(0,-7px,16px);
+    box-shadow: 0 24px 42px rgba(0,0,0,.22), 0 0 0 1px rgba(139,92,246,.10);
+  }
+  .community-card:hover, .history-card:hover {
+    transform: perspective(900px) rotateX(2deg) rotateY(-1deg) translate3d(0,-6px,12px);
+    box-shadow: 0 20px 35px rgba(0,0,0,.18);
+  }
+  .preview-card:hover, .selected-card:hover {
+    transform: perspective(1200px) rotateX(.7deg) translate3d(0,-3px,8px);
+  }
+  .brand:hover .brand-mark { transform: perspective(300px) rotateY(18deg) rotateX(-8deg) translateY(-2px); }
+  .icon-button:hover, .search-submit:hover, .url-submit:hover, .primary-button:hover,
+  .preview-button:hover, .prepare-button:hover, .text-button:hover {
+    transform: translate3d(0,-2px,5px);
+    box-shadow: 0 5px 0 color-mix(in srgb, var(--accent) 35%, transparent), 0 12px 22px rgba(0,0,0,.16);
+  }
+}
+@keyframes abyss-ambient-drift {
+  from { transform: translate3d(-1.2%, -1%, 0) scale(1); }
+  to { transform: translate3d(1.2%, 1%, 0) scale(1.045); }
+}
+@keyframes abyss-orb-float {
+  0%, 100% { transform: translate3d(0,0,24px) rotateX(18deg) rotateY(-24deg) rotateZ(-8deg); }
+  50% { transform: translate3d(0,-13px,36px) rotateX(28deg) rotateY(12deg) rotateZ(8deg); }
+}
+@keyframes abyss-card-arrive {
+  from { opacity: 0; transform: perspective(900px) translate3d(0,14px,-18px) rotateX(3deg); }
+  to { opacity: 1; }
+}
+@keyframes abyss-live-pulse {
+  0%, 100% { box-shadow: 0 0 0 3px rgba(64,201,121,.08), 0 0 7px rgba(64,201,121,.28); }
+  50% { box-shadow: 0 0 0 7px rgba(64,201,121,.015), 0 0 13px rgba(64,201,121,.55); }
+}
+@keyframes abyss-icon-hover {
+  0%, 100% { transform: translate3d(0,0,10px) rotateY(-8deg); }
+  50% { transform: translate3d(0,-5px,16px) rotateY(8deg); }
+}
+@media (max-width: 760px) {
+  .welcome-section::before { right: 4%; top: 2%; width: 92px; opacity: .25; }
+  .search-box { transform: none; }
+  .media-card, .community-card, .history-card { transform: none; }
+  .content-section { perspective: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-shell::before, .welcome-section::before, .live-indicator i, .empty-icon,
+  .media-card, .community-card, .history-card, .preview-card, .selected-card {
+    animation: none !important;
+  }
+  .search-box, .media-card, .community-card, .history-card, .preview-card, .selected-card,
+  .brand-mark, .icon-button, .search-submit, .url-submit, .primary-button,
+  .preview-button, .prepare-button, .text-button {
+    transform: none !important;
+    transition: none !important;
+  }
+}
