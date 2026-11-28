@@ -137,13 +137,36 @@ function renderJob(job) {
     job.status === "failed" ? (job.error || "O processamento falhou.") :
     "Processando no servidor · " + (job.progress || 0) + "%";
   const button = $("#startDownload");
+  let downloadButton = panel.querySelector(".download-ready-button");
+
   if (job.status === "completed") {
-    button.disabled = false; button.textContent = "Baixar arquivo";
-    button.onclick = () => { window.location.href = "/api/file/" + encodeURIComponent(job.id); };
-  } else if (job.status === "failed" || job.status === "expired") {
-    button.disabled = false; button.textContent = "Tentar novamente"; button.onclick = startDownload;
+    button.disabled = false;
+    button.textContent = "Processar novamente";
+    button.onclick = startDownload;
+
+    if (!downloadButton) {
+      downloadButton = document.createElement("button");
+      downloadButton.type = "button";
+      downloadButton.className = "download-ready-button";
+      downloadButton.textContent = "Baixar arquivo";
+      panel.append(downloadButton);
+    }
+    downloadButton.onclick = () => {
+      window.location.href = "/api/file/" + encodeURIComponent(job.id);
+    };
+    downloadButton.hidden = false;
   } else {
-    button.disabled = true; button.textContent = "Processando...";
+    if (downloadButton) downloadButton.remove();
+
+    if (job.status === "failed" || job.status === "expired") {
+      button.disabled = false;
+      button.textContent = "Tentar novamente";
+      button.onclick = startDownload;
+    } else {
+      button.disabled = true;
+      button.textContent = "Processando...";
+      button.onclick = null;
+    }
   }
 }
 function pollJob(id) {
