@@ -654,7 +654,7 @@ def download_media(url: str, destination: str, media_type: str = "video",
             opts["format"] = f"bv*[height<={height}]+ba/b[height<={height}]"
         opts["merge_output_format"] = "mkv"
     else:
-        if audio_format not in ("mp3", "m4a", "opus", "flac", "wav"):
+        if audio_format not in ("mp3", "m4a", "opus", "flac"):
             raise ValueError("Formato de áudio não permitido.")
         if audio_format == "wav":
             raise ValueError("WAV não oferece suporte consistente à capa incorporada. Escolha MP3, M4A, OPUS ou FLAC.")
@@ -666,8 +666,8 @@ def download_media(url: str, destination: str, media_type: str = "video",
                 "preferredcodec": audio_format,
                 "preferredquality": "0",
             },
-            {"key": "EmbedThumbnail"},
             {"key": "FFmpegMetadata", "add_metadata": True},
+            {"key": "EmbedThumbnail"},
         ]
     if progress_hook:
         opts["progress_hooks"] = [progress_hook]
