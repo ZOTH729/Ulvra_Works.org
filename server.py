@@ -81,6 +81,34 @@ def record_community_download(job):
 
 
 
+
+def record_community_track(job):
+    """Atualiza a faixa compartilhada guardando apenas a URL original."""
+    source_url = job.get("source_url")
+    if not source_url:
+        return
+    with sqlite3.connect(COMMUNITY_DB, timeout=10) as db:
+        db.execute("""
+            INSERT INTO community_now
+            (id, title, thumbnail, uploader, media_type, source_url, updated_at)
+            VALUES (1, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                title=excluded.title,
+                thumbnail=excluded.thumbnail,
+                uploader=excluded.uploader,
+                media_type=excluded.media_type,
+                source_url=excluded.source_url,
+                updated_at=excluded.updated_at
+        """, (
+            str(job.get("title") or "Mídia")[:180],
+            job.get("thumbnail"),
+            str(job.get("uploader") or "")[:180],
+            job.get("media_type") or "audio",
+            source_url,
+            utc_now(),
+        ))
+
+
 def utc_now():
     return datetime.now(timezone.utc).isoformat()
 
@@ -327,6 +355,7 @@ def api_file(job_id):
             return jsonify({"error": "Arquivo não encontrado."}), 404
     try:
         record_community_download(job)
+        record_community_track(job)
     except Exception:
         app.logger.exception("Não foi possível registrar a atividade da comunidade")
     response = send_file(path, as_attachment=True, download_name=path.name)
