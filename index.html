@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101014">
-  <meta name="description" content="Abyssd.io — pesquise e processe suas mídias.">
-  <title>Abyssd.io — sua biblioteca de mídia</title>
+  <meta name="description" content="Abyssd.io — pesquise, ouça prévias e organize seus downloads.">
+  <title>Abyssd.io — sua mídia em um só lugar</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -13,55 +13,55 @@
 </head>
 <body>
 <div class="app-shell">
-  <aside class="sidebar">
-    <a class="brand" href="/"><span class="brand-mark">a</span><span>abyssd<span class="brand-dot">.</span>io</span></a>
-    <div class="side-group">
-      <span class="side-label">MENU</span>
-      <a class="side-link active" href="#home"><span class="side-icon">⌂</span>Início</a>
-      <a class="side-link" href="#search"><span class="side-icon">⌕</span>Pesquisar</a>
-      <a class="side-link" href="#library"><span class="side-icon">▤</span>Biblioteca</a>
-    </div>
-    <div class="sidebar-bottom">
-      <div class="side-note"><span class="note-mark">◈</span><div><strong>Seu espaço de mídia</strong><small>Pesquise e organize em um só lugar.</small></div></div>
-      <button class="side-link settings-link" id="themeToggle" type="button"><span class="side-icon" id="themeIcon">☼</span><span id="themeLabel">Modo claro</span></button>
-    </div>
-  </aside>
-
   <main class="main-content" id="home">
     <header class="topbar">
-      <a class="mobile-brand" href="/">abyssd<span>.</span>io</a>
-      <div class="topbar-spacer"></div><span class="topbar-caption">MEDIA WORKSPACE</span>
-      <button class="icon-button mobile-theme" id="mobileThemeToggle" type="button" aria-label="Alternar tema">◐</button>
+      <a class="brand" href="/"><span class="brand-mark">a</span><span>abyssd<span class="brand-dot">.</span>io</span></a>
+      <div class="topbar-search" role="search"><span>⌕</span><span>Encontre músicas, vídeos e muito mais</span></div>
+      <div class="topbar-actions"><span class="topbar-caption">MEDIA WORKSPACE</span><button class="icon-button" id="themeToggle" type="button" aria-label="Alternar tema">◐</button></div>
     </header>
 
     <section class="welcome-section" id="search">
-      <div class="eyebrow"><span class="eyebrow-line"></span>SUA BIBLIOTECA, SEM COMPLICAÇÃO</div>
-      <h1>Encontre. Escolha.<br><span>Leve com você.</span></h1>
-      <p class="welcome-copy">Pesquise um conteúdo ou cole um link para começar.</p>
-      <form class="search-panel" id="searchForm">
-        <span class="search-symbol">⌕</span>
-        <input id="searchInput" type="search" placeholder="O que você quer encontrar?" autocomplete="off" maxlength="160">
-        <button class="search-submit" type="submit">Pesquisar <span>→</span></button>
-      </form>
-      <div class="url-row"><span class="url-hint">ou</span><input id="urlInput" type="url" placeholder="Cole aqui o link do YouTube ou SoundCloud"><button class="url-submit" id="inspectButton" type="button">Analisar link</button></div>
-      <p class="privacy-note"><span>●</span> Sem coleta de cookies pessoais. Use apenas conteúdos que você tem autorização para baixar.</p>
+      <div class="welcome-copy-block">
+        <div class="eyebrow"><span class="eyebrow-line"></span>DESCUBRA SUA PRÓXIMA MÍDIA</div>
+        <h1>O que vamos<br><span>encontrar hoje?</span></h1>
+        <p>Pesquise pelo título ou cole um link. Ouça antes de baixar.</p>
+      </div>
+      <div class="search-box">
+        <form class="search-panel" id="searchForm">
+          <span class="search-symbol">⌕</span>
+          <input id="searchInput" type="search" placeholder="Pesquisar músicas, vídeos, criadores..." autocomplete="off" maxlength="160">
+          <button class="search-submit" type="submit">Pesquisar <span>→</span></button>
+        </form>
+        <div class="url-row"><span class="url-hint">LINK DIRETO</span><input id="urlInput" type="url" placeholder="Cole um link do YouTube ou SoundCloud"><button class="url-submit" id="inspectButton" type="button">Analisar link</button></div>
+      </div>
     </section>
 
-    <section class="content-section" id="resultsSection" hidden>
-      <div class="section-heading"><div><span class="section-kicker">PESQUISA</span><h2 id="resultsTitle">Resultados</h2></div><span class="result-count" id="resultCount"></span></div>
+    <section class="content-section results-section" id="resultsSection" hidden>
+      <div class="section-heading"><div><span class="section-kicker">ENCONTRADO PARA VOCÊ</span><h2 id="resultsTitle">Resultados</h2></div><span class="result-count" id="resultCount"></span></div>
       <div class="results-grid" id="resultsGrid"></div>
     </section>
 
-    <section class="content-section" id="selectedSection" hidden>
-      <div class="section-heading"><div><span class="section-kicker">SELECIONADO</span><h2>Preparar download</h2></div></div>
+    <section class="content-section preview-section" id="previewSection" hidden>
+      <div class="section-heading"><div><span class="section-kicker">ESCUTE ANTES</span><h2>Prévia da mídia</h2></div><button class="text-button" id="closePreview" type="button">Fechar ×</button></div>
+      <div class="preview-card" id="previewCard"></div>
+    </section>
+
+    <section class="content-section selected-section" id="selectedSection" hidden>
+      <div class="section-heading"><div><span class="section-kicker">PRÓXIMO PASSO</span><h2>Preparar download</h2></div></div>
       <div class="selected-card" id="selectedCard"></div>
     </section>
 
-    <section class="content-section" id="library">
-      <div class="section-heading"><div><span class="section-kicker">SUA ATIVIDADE</span><h2>Recentes</h2></div><span class="section-subtitle">Downloads processados neste servidor</span></div>
+    <section class="content-section community-section" id="communitySection">
+      <div class="section-heading"><div><span class="section-kicker">MOVIMENTO NA COMUNIDADE</span><h2>Baixados pela comunidade</h2><p class="section-description">Descubra o que outras pessoas estão levando com elas.</p></div><span class="live-indicator"><i></i> ATIVIDADE RECENTE</span></div>
+      <div class="community-grid" id="communityGrid"><div class="empty-state"><span class="empty-icon">◈</span><strong>A comunidade está começando</strong><p>Os downloads compartilhados aparecerão aqui.</p></div></div>
+    </section>
+
+    <section class="content-section history-section" id="library">
+      <div class="section-heading"><div><span class="section-kicker">SUA BIBLIOTECA</span><h2>Seu histórico</h2><p class="section-description">Mídias processadas nesta sessão do servidor.</p></div></div>
       <div class="history-grid" id="historyGrid"><div class="empty-state"><span class="empty-icon">▤</span><strong>Nada por aqui ainda</strong><p>Os conteúdos que você processar aparecerão nesta área.</p></div></div>
     </section>
-    <footer class="footer"><span>abyssd.io</span><span>Feito para organizar sua mídia.</span></footer>
+
+    <footer class="footer"><span>abyssd.io</span><span>Pesquise · Ouça · Baixe</span><span>Use apenas conteúdos que você tem autorização para baixar.</span></footer>
   </main>
 </div>
 <div class="toast-region" id="toastRegion" aria-live="polite"></div>
