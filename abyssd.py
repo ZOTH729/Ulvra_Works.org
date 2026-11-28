@@ -1,0 +1,572 @@
+#!/usr/bin/env python3
+"""
+abyssd v4.8 — o daemon que devora mídia do abismo.
+Menu numérico, animações, painel centralizado, paleta abissal.
+Node via nvm detectado + player_client configurável.
+"""
+
+import argparse
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+# ═══════════════════════════════════════════════════════════
+#  PALETA ABISSD
+# ═══════════════════════════════════════════════════════════
+class C:
+    RESET     = "\033[0m"
+    BOLD      = "\033[1m"
+    DIM       = "\033[2m"
+
+    # ── núcleo do abismo ────────────────────────────────
+    ABISMO    = "\033[38;5;93m"    # roxo profundo (bordas)
+    POLVO     = "\033[38;5;171m"   # magenta abissal (logo)
+    CIANO     = "\033[38;5;51m"    # ciano elétrico (títulos)
+    CIANO_SUAVE = "\033[38;5;87m"  # ciano suave (menu)
+    OURO      = "\033[38;5;220m"   # amarelo-ouro (config)
+    VERDE     = "\033[38;5;82m"    # verde neon (sucesso)
+    MENTA     = "\033[38;5;121m"   # verde-menta (prompt)
+    VERMELHO  = "\033[38;5;160m"   # vermelho-sangue (erro)
+    CINZA     = "\033[38;5;245m"   # cinza-azulado (secundário)
+    BRANCO    = "\033[38;5;255m"
+
+    # ── fundos de animação ──────────────────────────────
+    BG_OK     = "\033[48;5;22m"    # verde escuro
+    BG_ERR    = "\033[48;5;52m"    # vinho
+
+HIDE_CURSOR = "\033[?25l"
+SHOW_CURSOR = "\033[?25h"
+ALT_SCREEN  = "\033[?1049h"
+MAIN_SCREEN = "\033[?1049l"
+
+def clear():
+    sys.stdout.write("\033[2J\033[H"); sys.stdout.flush()
+
+def term_size():
+    s = shutil.get_terminal_size((100, 30))
+    return s.columns, s.lines
+
+def cprint(text="", color=C.CIANO, end="\n"):
+    sys.stdout.write(f"{color}{text}{C.RESET}{end}"); sys.stdout.flush()
+
+# ═══════════════════════════════════════════════════════════
+#  CENTRALIZAÇÃO
+# ═══════════════════════════════════════════════════════════
+def _visible_len(s: str) -> int:
+    return len(re.sub(r"\033\[[0-9;]*m", "", s))
+
+def center_print(text: str = "", color: str = C.CIANO):
+    w, _ = term_size()
+    pad = max(0, (w - _visible_len(text)) // 2)
+    sys.stdout.write(" " * pad + f"{color}{text}{C.RESET}\n")
+    sys.stdout.flush()
+
+def vcenter_pad(block_lines: int):
+    _, h = term_size()
+    pad = max(0, (h - block_lines) // 2 - 1)
+    for _ in range(pad):
+        print()
+
+# ═══════════════════════════════════════════════════════════
+#  CONFIG
+# ═══════════════════════════════════════════════════════════
+CONFIG_DIR  = Path.home() / ".config" / "abyssd"
+CONFIG_FILE = CONFIG_DIR / "config.json"
+
+DEFAULT_CONFIG = {
+    "download_dir": str(Path.home() / "Downloads"),
+    "video_container": "mkv",
+    "audio_format": "mp3",
+    "sponsorblock": True,
+    "embed_thumbnail": True,
+    "embed_metadata": True,
+    "cookies_from_browser": "brave",
+    "player_client": "default",
+}
+
+# ── Node: tenta nvm primeiro, cai para o PATH se não achar ──
+_NVM_NODE = Path.home() / ".nvm/versions/node/v22.23.3/bin/node"
+NODE_PATH = str(_NVM_NODE) if _NVM_NODE.exists() else shutil.which("node")
+
+def load_config() -> dict:
+    cfg = DEFAULT_CONFIG.copy()
+    if CONFIG_FILE.exists():
+        try: cfg.update(json.loads(CONFIG_FILE.read_text()))
+        except Exception: pass
+    return cfg
+
+def save_config(cfg: dict):
+    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+    CONFIG_FILE.write_text(json.dumps(cfg, indent=2, ensure_ascii=False))
+
+# ═══════════════════════════════════════════════════════════
+#  ANIMAÇÕES
+# ═══════════════════════════════════════════════════════════
+class Spinner:
+    FRAMES = ["⠋","⠙","⠹","⠸","⠼","⠴","⠦","⠧","⠇","⠏"]
+    COLORS = [C.CIANO, C.POLVO, C.OURO, C.MENTA]
+
+    def __init__(self, msg="Carregando"):
+        self.msg = msg
+        self.running = False
+        self.thread = None
+        self._lock = threading.Lock()
+
+    def _run(self):
+        i = 0
+        while self.running:
+            f = self.FRAMES[i % len(self.FRAMES)]
+            col = self.COLORS[(i // 3) % len(self.COLORS)]
+            with self._lock:
+                sys.stdout.write(f"\r{col}{f}{C.RESET} {self.msg}…")
+                sys.stdout.flush()
+            time.sleep(0.08)
+            i += 1
+
+    def __enter__(self):
+        self.running = True
+        self.thread = threading.Thread(target=self._run, daemon=True)
+        self.thread.start()
+        return self
+
+    def __exit__(self, *a):
+        self.running = False
+        if self.thread: self.thread.join(timeout=0.3)
+        with self._lock:
+            sys.stdout.write("\r\033[K"); sys.stdout.flush()
+
+def success_anim(msg="Concluído"):
+    sys.stdout.write(f"{C.BG_OK}{' ' * 60}{C.RESET}\r"); sys.stdout.flush()
+    time.sleep(0.06)
+    sys.stdout.write("\033[2K\r"); sys.stdout.flush()
+    for p in (f"{C.VERDE}▸{C.RESET}",
+              f"{C.VERDE}▸▸{C.RESET}",
+              f"{C.VERDE}✔{C.RESET}",
+              f"{C.BOLD}{C.VERDE}✔ {msg}{C.RESET}"):
+        sys.stdout.write("\r\033[2K" + p); sys.stdout.flush()
+        time.sleep(0.10)
+    print()
+
+def error_anim(msg="Erro"):
+    sys.stdout.write(f"{C.BG_ERR}{' ' * 60}{C.RESET}\r"); sys.stdout.flush()
+    time.sleep(0.06)
+    sys.stdout.write("\033[2K\r"); sys.stdout.flush()
+    cprint(f"{C.BOLD}{C.VERMELHO}✖ {msg}{C.RESET}")
+
+# ═══════════════════════════════════════════════════════════
+#  ASCII grande — abyssd
+# ═══════════════════════════════════════════════════════════
+BIG_ART = r"""
+▄▄▄▄▄▄▄▄▄▄▄▄    ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄    ▄▄▄▄▄▄▄▄  ▄▄▄▄▄▄▄▄     ▄▄▄▄▄▄▄▄▄▄▄▄▄▄     ▄▄▄▄▄▄▄▄▄▄▄▄▄▄ ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄   
+ ▄▀            ▀▄  ▄              ▀▄  ▄      ▓  ▄      █  ▄▀▀             ░  ▄▀▀             ░ ▄              ▀▄ 
+▐▌              ▐▌ █               ▐▌ █      ▒  ▒     ▒█ ▐▌     ▄▄▄▄     ▒▒ ▐▌     ▄▄▄▄     ▒▒ █               ▐▌
+▓               ░█ ▓      ▒▀▀░     ░█ ▓      ░  ░     ░█ █      ░  ░     ░▓ █      ░  ░     ░▓ ▓      ▒▀▀░     ░█
+▒      █▀▀▄      █ ▒      ░  ▒     ▐▌ ▒      █  █      █ ▒      ▒  ▀▀▀▀▀▀▀▀ ▒      ▒  ▀▀▀▀▀▀▀▀ ▒      ░  ▒      █
+░      █▄▄▒    ┼┼█ ░      ▀▀▀▀    ▄▀  ▐▌     █▄▄█     ┼░ ▐▌      ▀▄▄▄▄▄▄    ▐▌      ▀▄▄▄▄▄▄    ░      █  █▄     █
+█┼            ┼┼┼█ █┼┼    ▒▀▀▀▄   ▀▄   ▀▄            ┼┼▒  ▀▄▄         ┼┼▀▄   ▀▄▄         ┼┼▀▄  █┼┼    █   ░    ┼░
+█┼┼   ┼█▀▀█┼   ┼┼█ █┼┼┼┼ ┼▓   ░    ▐▌    ▀▀▀▀▀▀▀█┼  ┼┼┼▓     ▀▀▀▀▀▄▄┼├├┼├├▌     ▀▀▀▀▀▄▄┼├├┼├├▌ █┼┼┼┼ ┼█   ▒  ┼┼┼▒
+█┼┼┼┼┼┼░  █┼┼┼ ┼┼░ █┼┼┼┼┼┼▒   ▓┼┼ ┼┼░ ▓▀▀▀▀▀▀▓  ▒┼  ┼┼┼█ ▀▀▀▀▀▀▀░  ▒┼├├┼├├▓ ▀▀▀▀▀▀▀░  ▒┼├├┼├├▓ █┼┼┼┼┼┼█   ▓┼┼┼┼┼▓
+█┼┼┼┼┼┼▒  █┼┼┼┼┼┼▒ █┼┼┼┼┼┼░▄▄▄▀┼┼┼┼▐▌ ▒┼┼┼┼┼┼▀▀▀▀┼┼┼┼┼▐▌ ▒┼┼├┼┼┼▒▄▄▓┼┼├┼┼▐▌ ▒┼┼├┼┼┼▒▄▄▓┼┼├┼┼▐▌ █┼┼┼┼┼┼█▄▄▄▀┼┼┼┼▐▌
+█┼┼┼┼┼┼▓  █┼┼┼┼┼┼▓ █┼┼┼┼┼┼┼┼┼┼┼┼┼┼▄▀  ░┼┼┼┼┼┼┼┼┼┼┼┼┼┼▄▀  ░┼├┼┼┼┼┼┼┼┼┼┼┼┼▄▀  ░┼├┼┼┼┼┼┼┼┼┼┼┼┼▄▀  █┼┼┼┼┼┼┼┼┼┼┼┼┼┼▄▀ 
+▀▀▀▀▀▀▀▀  ▀▀▀▀▀▀▀▀ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀    ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀    ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀    ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀    ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀   
+""".splitlines()
+
+# ═══════════════════════════════════════════════════════════
+#  MENU
+# ═══════════════════════════════════════════════════════════
+MENU_ITEMS = [
+    ("1", "🎬", "Baixar vídeo",           C.CIANO_SUAVE),
+    ("2", "🎵", "Baixar áudio original",  C.CIANO_SUAVE),
+    ("3", "🎧", "Baixar áudio em MP3",    C.CIANO_SUAVE),
+    ("4", "📃", "Baixar playlist",        C.CIANO_SUAVE),
+    ("5", "💬", "Baixar com legendas",    C.CIANO_SUAVE),
+    ("6", "✂ ", "Baixar trecho (corte)",  C.CIANO_SUAVE),
+    ("7", "📚", "Baixar em lote (.txt)",  C.CIANO_SUAVE),
+    ("8", "⚙ ", "Configurações",          C.OURO),
+    ("9", "❓", "Ajuda",                  C.CINZA),
+    ("0", "🚪", "Sair",                   C.VERMELHO),
+]
+
+def draw_panel(cfg):
+    w, _ = term_size()
+    total_lines = 2 + len(BIG_ART) + 6 + len(MENU_ITEMS) + 6
+    vcenter_pad(total_lines)
+
+    art_w = max((_visible_len(l) for l in BIG_ART), default=0)
+
+    if art_w + 4 <= w:
+        inner = max(w - 2, art_w + 4)
+        center_print("╔" + "═" * inner + "╗", C.ABISMO)
+        center_print("║" + " " * inner + "║", C.ABISMO)
+        for line in BIG_ART:
+            pad = max(0, (inner - len(line)) // 2)
+            center_print("║" + " " * pad + C.POLVO + line + C.RESET +
+                         " " * (inner - pad - len(line)) + "║", C.ABISMO)
+        center_print("║" + " " * inner + "║", C.ABISMO)
+        tag = "v4.8 · o daemon que devora mídia do abismo"
+        pad = max(0, (inner - len(tag)) // 2)
+        center_print("║" + " " * pad + C.CIANO + tag + C.RESET +
+                     " " * (inner - pad - len(tag)) + "║", C.ABISMO)
+        center_print("╚" + "═" * inner + "╝", C.ABISMO)
+    else:
+        for line in BIG_ART:
+            center_print(line, C.POLVO)
+        center_print("v4.8 · o daemon que devora mídia do abismo", C.CIANO)
+        center_print("─" * min(w - 4, art_w), C.ABISMO)
+
+    center_print(f"📁 {cfg['download_dir']}", C.CINZA)
+    print()
+
+    for num, icon, label, color in MENU_ITEMS:
+        linha = f"{num}) {icon}  {label}"
+        center_print(linha, color)
+
+    print()
+
+# ═══════════════════════════════════════════════════════════
+#  BASE YT-DLP
+# ═══════════════════════════════════════════════════════════
+def base_opts(cfg):
+    opts = ["--remote-components", "ejs:github",
+            "--no-warnings", "--newline"]
+    if cfg.get("cookies_from_browser"):
+        opts += ["--cookies-from-browser", cfg["cookies_from_browser"]]
+    if NODE_PATH:
+        opts += ["--js-runtimes", f"node:{NODE_PATH}"]
+    pc = (cfg.get("player_client") or "default").strip()
+    if pc and pc != "default":
+        opts += ["--extractor-args", f"youtube:player_client={pc}"]
+    return opts
+
+def _run_ytdlp_subprocess(cmd):
+    proc = subprocess.Popen(cmd, preexec_fn=os.setsid)
+    try:
+        return proc.wait()
+    except KeyboardInterrupt:
+        try: os.killpg(os.getpgid(proc.pid), signal.SIGINT)
+        except Exception: pass
+        try: return proc.wait(timeout=2)
+        except Exception:
+            try: os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+            except Exception: pass
+            return 130
+
+def exec_ytdlp(args, cfg, label="Baixando"):
+    cmd = ["yt-dlp", *base_opts(cfg), *args]
+    cprint(f"\n{C.DIM}$ {' '.join(cmd)}{C.RESET}\n")
+    try:
+        with Spinner(label):
+            rc = _run_ytdlp_subprocess(cmd)
+    except KeyboardInterrupt:
+        print(); error_anim("Cancelado"); return False
+    if rc == 0:
+        success_anim("Concluído com sucesso"); return True
+    error_anim(f"yt-dlp saiu com código {rc}")
+    return False
+
+# ═══════════════════════════════════════════════════════════
+#  PROMPTS
+# ═══════════════════════════════════════════════════════════
+def ask(prompt, default=None):
+    hint = f" {C.DIM}[{default}]{C.RESET}" if default else ""
+    try:
+        v = input(f"{C.MENTA}➜ {C.RESET}{prompt}{hint}: ").strip()
+    except (EOFError, KeyboardInterrupt):
+        print(); return ""
+    return v if v else (default or "")
+
+def ask_yesno(prompt, default=True):
+    suf = "S/n" if default else "s/N"
+    r = ask(f"{prompt} [{suf}]").lower()
+    if not r: return default
+    return r.startswith("s") or r.startswith("y")
+
+def pause(msg="Enter para voltar ao menu..."):
+    try: input(f"\n{C.DIM}{msg}{C.RESET}")
+    except (EOFError, KeyboardInterrupt): pass
+
+def check_deps():
+    missing = [p for p in ("yt-dlp","ffmpeg") if not shutil.which(p)]
+    if missing:
+        error_anim(f"Dependência(s) ausente(s): {', '.join(missing)}")
+        cprint("  pip install yt-dlp | sudo apt install ffmpeg", C.CINZA)
+        return False
+    return True
+
+# ═══════════════════════════════════════════════════════════
+#  AÇÕES
+# ═══════════════════════════════════════════════════════════
+def tpl(cfg):
+    return str(Path(cfg["download_dir"]).expanduser() / "%(title)s.%(ext)s")
+
+def build_common(cfg, sb=None):
+    opts = ["-o", tpl(cfg)]
+    if (cfg["sponsorblock"] if sb is None else sb):
+        opts += ["--sponsorblock-remove", "sponsor,selfpromo"]
+    if cfg["embed_metadata"]:  opts += ["--embed-metadata"]
+    if cfg["embed_thumbnail"]: opts += ["--embed-thumbnail"]
+    return opts
+
+def collect_urls():
+    raw = ask("URL(s) — separe por espaço ou vírgula")
+    return [u.strip() for u in re.split(r"[,\s]+", raw) if u.strip()]
+
+def video_info(url, cfg):
+    try:
+        with Spinner("Consultando vídeo"):
+            out = subprocess.run(
+                ["yt-dlp", *base_opts(cfg), "-J", "--no-playlist", url],
+                capture_output=True, text=True, timeout=60,
+            ).stdout
+        return json.loads(out) if out else {}
+    except Exception:
+        return {}
+
+def show_info(info):
+    if not info: return
+    dur = int(info.get("duration") or 0)
+    m, s = divmod(dur, 60)
+    cprint(f"\n  {C.BOLD}{C.CIANO}{info.get('title','?')}{C.RESET}", C.BRANCO)
+    cprint(f"    • Canal: {info.get('uploader','?')}", C.CINZA)
+    cprint(f"    • Duração: {m}m{s:02d}s", C.CINZA)
+
+def list_heights(info):
+    hs = {f.get("height") for f in info.get("formats") or []
+          if isinstance(f.get("height"), int) and f["height"] > 0}
+    return sorted(hs)
+
+def baixar_video(cfg):
+    urls = collect_urls()
+    if not urls: return
+    info = video_info(urls[0], cfg)
+    show_info(info)
+    heights = list_heights(info) or [1080]
+    cprint("\n  Resoluções:", C.CIANO_SUAVE)
+    for i, h in enumerate(heights, 1):
+        cprint(f"    {i}) {h}p", C.CINZA)
+    cprint("    0) Melhor disponível ★", C.CINZA)
+    esc = ask("Escolha", default="0")
+    if esc == "0": fmt = "bv*+ba/b"
+    elif esc.isdigit() and 1 <= int(esc) <= len(heights):
+        h = heights[int(esc)-1]
+        fmt = f"bv*[height<={h}]+ba/b[height<={h}]"
+    else:
+        error_anim("Opção inválida"); return
+    for u in urls:
+        exec_ytdlp(["-f", fmt, "--merge-output-format", cfg["video_container"],
+                    *build_common(cfg), u], cfg, label="Baixando vídeo")
+
+def baixar_audio(cfg, mp3):
+    urls = collect_urls()
+    if not urls: return
+    for u in urls:
+        args = ["-f","ba/bestaudio", *build_common(cfg)]
+        if mp3:
+            args += ["-x","--audio-format", cfg["audio_format"],"--audio-quality","0"]
+        args.append(u)
+        exec_ytdlp(args, cfg, label="Extraindo áudio")
+
+def baixar_playlist(cfg):
+    url = ask("URL da playlist")
+    if not url: return
+    ini = ask("Item inicial", default="1")
+    fim = ask("Item final (vazio = até o fim)", default="")
+    rng = f"{ini}-{fim}" if fim else f"{ini}-"
+    exec_ytdlp(["--playlist-items", rng, "-f","bv*+ba/b",
+                "--merge-output-format", cfg["video_container"],
+                *build_common(cfg), url], cfg, label="Baixando playlist")
+
+def baixar_com_legendas(cfg):
+    url = ask("URL do vídeo")
+    if not url: return
+    langs = ask("Idiomas (ex: pt,en)", default="pt,en")
+    exec_ytdlp(["-f","bv*+ba/b",
+                "--merge-output-format", cfg["video_container"],
+                "--write-subs","--write-auto-subs",
+                "--sub-langs", langs,"--embed-subs",
+                *build_common(cfg), url], cfg, label="Baixando + legendas")
+
+def baixar_trecho(cfg):
+    url = ask("URL do vídeo")
+    if not url: return
+    ini = ask("Início (HH:MM:SS)", default="00:00:00")
+    fim = ask("Fim (HH:MM:SS)")
+    if not fim: error_anim("Fim obrigatório"); return
+    exec_ytdlp(["-f","bv*+ba/b",
+                "--merge-output-format", cfg["video_container"],
+                "--download-sections", f"*{ini}-{fim}",
+                "--force-keyframes-at-cuts",
+                *build_common(cfg), url], cfg, label="Cortando trecho")
+
+def baixar_lote(cfg):
+    path = ask("Arquivo .txt com URLs")
+    p = Path(path).expanduser()
+    if not p.is_file(): error_anim("Arquivo não encontrado"); return
+    urls = [l.strip() for l in p.read_text().splitlines()
+            if l.strip() and not l.startswith("#")]
+    if not urls: error_anim("Nenhuma URL"); return
+    cprint(f"  {len(urls)} URL(s) na fila.", C.CINZA)
+    for i, u in enumerate(urls, 1):
+        cprint(f"\n[{i}/{len(urls)}] {u}", C.CIANO_SUAVE)
+        exec_ytdlp(["-f","bv*+ba/b",
+                    "--merge-output-format", cfg["video_container"],
+                    *build_common(cfg), u], cfg, label=f"Lote {i}/{len(urls)}")
+
+def config_menu(cfg):
+    clear()
+    center_print("⚙  Configurações", C.OURO)
+    print()
+    items = [
+        ("Pasta de destino",      cfg["download_dir"]),
+        ("Container de vídeo",    cfg["video_container"]),
+        ("Formato de áudio",      cfg["audio_format"]),
+        ("SponsorBlock",          "on" if cfg["sponsorblock"] else "off"),
+        ("Embutir thumbnail",     "on" if cfg["embed_thumbnail"] else "off"),
+        ("Embutir metadados",     "on" if cfg["embed_metadata"] else "off"),
+        ("Cookies do navegador",  cfg["cookies_from_browser"] or "off"),
+        ("Player client YouTube", cfg.get("player_client", "default")),
+    ]
+    for i, (k, v) in enumerate(items, 1):
+        center_print(f"{i}) {k:<24} : {v}", C.CINZA)
+    center_print("0) Voltar", C.CINZA)
+    op = ask("Escolha", default="0")
+    if op == "1":
+        novo = ask("Nova pasta", default=cfg["download_dir"])
+        Path(novo).expanduser().mkdir(parents=True, exist_ok=True)
+        cfg["download_dir"] = novo
+    elif op == "2": cfg["video_container"] = ask("mkv/mp4/webm", default=cfg["video_container"])
+    elif op == "3": cfg["audio_format"]    = ask("mp3/m4a/opus/flac/wav", default=cfg["audio_format"])
+    elif op == "4": cfg["sponsorblock"]    = ask_yesno("Remover patrocínio?", cfg["sponsorblock"])
+    elif op == "5": cfg["embed_thumbnail"] = ask_yesno("Embutir thumbnail?", cfg["embed_thumbnail"])
+    elif op == "6": cfg["embed_metadata"]  = ask_yesno("Embutir metadados?", cfg["embed_metadata"])
+    elif op == "7":
+        b = ask("firefox/chrome/chromium/edge/brave/none",
+                default=cfg["cookies_from_browser"] or "none")
+        cfg["cookies_from_browser"] = "" if b.lower() == "none" else b
+    elif op == "8":
+        pc = ask("default | default,web_safari | android | mweb | tv",
+                 default=cfg.get("player_client", "default"))
+        cfg["player_client"] = (pc or "default").strip()
+    else:
+        return
+    save_config(cfg)
+    success_anim("Configuração salva")
+
+def help_screen():
+    clear()
+    center_print("❓ Ajuda", C.OURO)
+    print()
+    center_print("Opções do menu:", C.CIANO_SUAVE)
+    center_print("1 → baixar vídeo", C.CINZA)
+    center_print("2 → baixar áudio original", C.CINZA)
+    center_print("3 → baixar áudio em MP3 (formato configurável)", C.CINZA)
+    center_print("4 → baixar playlist (com faixa de itens)", C.CINZA)
+    center_print("5 → baixar com legendas embutidas", C.CINZA)
+    center_print("6 → baixar trecho (início → fim)", C.CINZA)
+    center_print("7 → baixar lote a partir de .txt", C.CINZA)
+    center_print("8 → configurações persistentes", C.CINZA)
+    center_print("0 → sair", C.CINZA)
+    center_print("Dicas:", C.CIANO_SUAVE)
+    center_print("• Várias URLs: separe por espaço ou vírgula", C.CINZA)
+    center_print("• Ctrl+C cancela só o download atual", C.CINZA)
+    center_print("• Config: ~/.config/abyssd/config.json", C.CINZA)
+    center_print("• Erro 'page needs to be reloaded'?", C.CINZA)
+    center_print("  Use menu 8 → 8 e teste: default,web_safari", C.CINZA)
+    pause()
+
+# ═══════════════════════════════════════════════════════════
+#  LOOP PRINCIPAL
+# ═══════════════════════════════════════════════════════════
+def loop(cfg):
+    Path(cfg["download_dir"]).expanduser().mkdir(parents=True, exist_ok=True)
+
+    while True:
+        clear()
+        draw_panel(cfg)
+
+        w, _ = term_size()
+        label = "➜ Escolha: "
+        pad = max(0, (w - len(label)) // 2)
+        try:
+            op = input(" " * pad + f"{C.MENTA}{label}{C.RESET}").strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            print(); break
+
+        try:
+            if   op == "1": baixar_video(cfg)
+            elif op == "2": baixar_audio(cfg, mp3=False)
+            elif op == "3": baixar_audio(cfg, mp3=True)
+            elif op == "4": baixar_playlist(cfg)
+            elif op == "5": baixar_com_legendas(cfg)
+            elif op == "6": baixar_trecho(cfg)
+            elif op == "7": baixar_lote(cfg)
+            elif op == "8": config_menu(cfg)
+            elif op == "9": help_screen()
+            elif op in ("0", "q", "sair", "exit", "quit"):
+                break
+            elif op == "":
+                continue
+            else:
+                error_anim("Opção inválida")
+                pause()
+                continue
+
+            pause()
+        except KeyboardInterrupt:
+            print()
+            cprint(f"{C.OURO}⚠  Ação cancelada — voltando ao menu.{C.RESET}", C.OURO)
+            pause()
+
+    clear()
+    center_print("🌑 abyssd encerrado. Até a próxima caçada.", C.POLVO)
+    print()
+
+# ═══════════════════════════════════════════════════════════
+#  MODO CLI
+# ═══════════════════════════════════════════════════════════
+def cli_mode(argv):
+    ap = argparse.ArgumentParser(prog="abyssd", description="abyssd v4.8")
+    ap.add_argument("-u","--url")
+    ap.add_argument("-m","--mode", choices=["video","audio","mp3"], default="video")
+    ap.add_argument("-q","--quality", default="best")
+    ap.add_argument("-o","--output")
+    a = ap.parse_args(argv)
+    if not a.url: return False
+    cfg = load_config()
+    if a.output: cfg["download_dir"] = a.output
+    if a.mode == "video":
+        fmt = "bv*+ba/b" if a.quality == "best" else \
+              f"bv*[height<={a.quality}]+ba/b[height<={a.quality}]"
+        exec_ytdlp(["-f", fmt, "--merge-output-format", cfg["video_container"],
+                    *build_common(cfg), a.url], cfg)
+    elif a.mode == "audio":
+        exec_ytdlp(["-f","ba/bestaudio", *build_common(cfg), a.url], cfg)
+    else:
+        exec_ytdlp(["-f","ba/bestaudio","-x","--audio-format",
+                    cfg["audio_format"],"--audio-quality","0",
+                    *build_common(cfg), a.url], cfg)
+    return True
+
+# ═══════════════════════════════════════════════════════════
+#  MAIN
+# ═══════════════════════════════════════════════════════════
+def main():
+    if cli_mode(sys.argv[1:]): return
+    if not check_deps(): sys.exit(1)
+    cfg = load_config()
+    try:
+        sys.stdout.write(ALT_SCREEN)
+        loop(cfg)
+    finally:
+        sys.stdout.write(MAIN_SCREEN + SHOW_CURSOR)
+        sys.stdout.flush()
+
+if __name__ == "__main__":
+    main()
