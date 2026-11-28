@@ -8,20 +8,22 @@ Interface web para pesquisa, inspeção e processamento de mídia com Python e y
 - Acesso à internet
 
 ## Instalação no Debian
+
+O projeto inclui um instalador que prepara as dependências sem criar ambiente virtual:
+
 \`\`\`bash
-sudo apt update
-sudo apt install ffmpeg
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+bash setup_debian.sh
 \`\`\`
 
+O script instala FFmpeg, Flask, pip e yt-dlp pelo APT e atualiza a biblioteca Python do yt-dlp no diretório do usuário. Ele pode ser executado novamente para atualizar as dependências.
+
 ## Executar
+
 \`\`\`bash
 python3 server.py
 \`\`\`
-Por padrão, o servidor escuta em \`127.0.0.1:9392\`.
 
+Por padrão, o servidor escuta em \`127.0.0.1:9393\`. Para usar outra porta temporariamente, defina \`ABYSSD_PORT\` ao iniciar o servidor.
 ## Primeira versão
 - Pesquisa por nome usando pesquisa do YouTube via yt-dlp.
 - Inspeção de links do YouTube e SoundCloud.
