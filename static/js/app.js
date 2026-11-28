@@ -311,10 +311,11 @@ function setTheme(theme) {
   const toggle = $("#themeToggle");
   toggle.replaceChildren(icon(theme === "light" ? "moon" : "sun"));
   toggle.setAttribute("aria-label", theme === "light" ? "Ativar tema escuro" : "Ativar tema claro");
-  localStorage.setItem("abyssd-theme", theme);
+  try { localStorage.setItem("abyssd-theme", theme); } catch (_) {}
   document.querySelector('meta[name="theme-color"]').content = theme === "light" ? "#f5f5f7" : "#101014";
 }
-const savedTheme = localStorage.getItem("abyssd-theme");
+let savedTheme = null;
+try { savedTheme = localStorage.getItem("abyssd-theme"); } catch (_) {}
 setTheme(savedTheme === "light" ? "light" : "dark");
 $("#themeToggle").addEventListener("click", () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
 loadHistory();
