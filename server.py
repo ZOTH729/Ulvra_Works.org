@@ -36,19 +36,6 @@ jobs_lock = threading.RLock()
 def init_community_db():
     COMMUNITY_DB.parent.mkdir(parents=True, exist_ok=True)
     with sqlite3.connect(COMMUNITY_DB) as db:
-        db.execute("""
-            CREATE TABLE IF NOT EXISTS community_downloads (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                job_id TEXT NOT NULL UNIQUE,
-                title TEXT NOT NULL,
-                thumbnail TEXT,
-                uploader TEXT,
-                media_type TEXT NOT NULL,
-                file_format TEXT,
-                created_at TEXT NOT NULL
-            )
-        """)
-        db.execute("CREATE INDEX IF NOT EXISTS idx_community_created ON community_downloads(created_at DESC)")
 
         # Migra o formato antigo sem apagar o restante do banco.
         columns = {
@@ -56,6 +43,9 @@ def init_community_db():
         }
         if columns and "source_url" not in columns:
             db.execute("ALTER TABLE community_now RENAME TO community_now_legacy")
+
+        # Remove o histórico antigo de downloads; a rádio continua usando community_now.
+        db.execute("DROP TABLE IF EXISTS community_downloads")
 
         # A trilha guarda apenas a URL original da plataforma, nunca um arquivo de áudio.
         db.execute("""
@@ -69,24 +59,6 @@ def init_community_db():
                 updated_at TEXT NOT NULL
             )
         """)
-
-
-def record_community_download(job):
-    # O feed público registra somente a mídia. Não grava IP, usuário ou URL de origem.
-    path = Path(job["file_path"])
-    with sqlite3.connect(COMMUNITY_DB, timeout=10) as db:
-        db.execute("""
-            INSERT OR IGNORE INTO community_downloads
-            (job_id, title, thumbnail, uploader, media_type, file_format, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-        """, (
-            job["id"], str(job.get("title") or "Mídia")[:180],
-            job.get("thumbnail"), str(job.get("uploader") or "")[:180],
-            job.get("media_type") or "audio", path.suffix.lower().lstrip("."),
-            utc_now(),
-        ))
-
-
 
 
 def record_community_track(job):
@@ -331,21 +303,6 @@ def api_community_now():
     return jsonify({"track": dict(row) if row else None})
 
 
-@app.get("/api/community")
-def api_community():
-    with sqlite3.connect(COMMUNITY_DB, timeout=10) as db:
-        db.row_factory = sqlite3.Row
-        rows = db.execute("""
-            SELECT title, thumbnail, uploader, media_type, file_format, created_at
-            FROM community_downloads
-            ORDER BY created_at DESC
-            LIMIT 18
-        """).fetchall()
-    return jsonify({"items": [dict(row) for row in rows]})
-
-
-
-
 @app.get("/api/file/<job_id>")
 def api_file(job_id):
     with jobs_lock:
@@ -356,7 +313,6 @@ def api_file(job_id):
         if not path.is_file():
             return jsonify({"error": "Arquivo não encontrado."}), 404
     try:
-        record_community_download(job)
         record_community_track(job)
     except Exception:
         app.logger.exception("Não foi possível registrar a atividade da comunidade")
