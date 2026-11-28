@@ -257,7 +257,6 @@ def request_too_large(_error):
 
 
 if __name__ == "__main__":
-    shutil.rmtree(ROOT / "downloads" / "community_now", ignore_errors=True)
     cleanup_orphaned_temp_dirs()
     threading.Thread(target=cleanup_loop, daemon=True, name="abyssd-cleanup").start()
     app.run(host=HOST, port=PORT, threaded=True, debug=False)
