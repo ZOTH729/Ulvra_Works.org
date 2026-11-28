@@ -1,4 +1,22 @@
 const $ = (selector) => document.querySelector(selector);
+
+function icon(name) {
+  const paths = {
+    search: '<circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path>',
+    play: '<path d="m8 5 12 7-12 7z"></path>',
+    download: '<path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 21h14"></path>',
+    sun: '<circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path>',
+    moon: '<path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5 8.5 8.5 0 1 0 20.5 14.5Z"></path>',
+    spark: '<path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"></path>'
+  };
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("class", "ui-icon");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  svg.innerHTML = paths[name] || paths.spark;
+  return svg;
+}
+
 const state = { selected: null, pollTimer: null, preview: null };
 
 function toast(message) {
@@ -55,11 +73,11 @@ function mediaCard(media) {
   actions.className = "media-card-actions";
   const preview = document.createElement("button");
   preview.type = "button"; preview.className = "preview-button";
-  preview.textContent = "▶ Ouvir prévia";
+  preview.append(icon("play"), document.createTextNode("Ouvir prévia"));
   preview.addEventListener("click", () => showPreview(media));
   const prepare = document.createElement("button");
   prepare.type = "button"; prepare.className = "prepare-button";
-  prepare.textContent = "Preparar download";
+  prepare.append(icon("download"), document.createTextNode("Preparar download"));
   prepare.addEventListener("click", () => selectMedia(media));
   actions.append(preview, prepare);
   card.append(title, channel, actions);
@@ -87,10 +105,10 @@ async function search(query) {
 }
 function emptyState(title, description) {
   const node = document.createElement("div"); node.className = "empty-state";
-  const icon = document.createElement("span"); icon.className = "empty-icon"; icon.textContent = "◈";
+  const iconNode = document.createElement("span"); iconNode.className = "empty-icon"; iconNode.append(icon("spark"));
   const heading = document.createElement("strong"); heading.textContent = title;
   const copy = document.createElement("p"); copy.textContent = description;
-  node.append(icon, heading, copy); return node;
+  node.append(iconNode, heading, copy); return node;
 }
 $("#searchForm").addEventListener("submit", (event) => {
   event.preventDefault();
