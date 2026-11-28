@@ -568,5 +568,94 @@ def main():
         sys.stdout.write(MAIN_SCREEN + SHOW_CURSOR)
         sys.stdout.flush()
 
+
+# ═══════════════════════════════════════════════════════════
+#  API WEB — funções sem interface de terminal e sem cookies
+# ═══════════════════════════════════════════════════════════
+def search_media(query: str, limit: int = 12) -> list[dict]:
+    """Pesquisa vídeos públicos no YouTube e retorna metadados."""
+    from yt_dlp import YoutubeDL
+    query = (query or "").strip()
+    if not query or len(query) > 160:
+        raise ValueError("Informe uma pesquisa entre 1 e 160 caracteres.")
+    opts = {"quiet": True, "no_warnings": True, "noplaylist": True,
+            "extract_flat": True, "skip_download": True,
+            "remote_components": ["ejs:github"]}
+    with YoutubeDL(opts) as ydl:
+        data = ydl.extract_info(f"ytsearch{max(1, min(limit, 20))}:{query}", download=False)
+    results = []
+    for item in (data or {}).get("entries") or []:
+        if not item:
+            continue
+        media_id = item.get("id")
+        page_url = item.get("webpage_url") or (
+            f"https://www.youtube.com/watch?v={media_id}" if media_id else item.get("url"))
+        results.append({
+            "id": media_id, "title": item.get("title") or "Sem título",
+            "url": page_url, "webpage_url": page_url,
+            "thumbnail": item.get("thumbnail"), "duration": item.get("duration"),
+            "uploader": item.get("uploader") or item.get("channel") or "Canal desconhecido"})
+    return results
+
+
+def inspect_media(url: str) -> dict:
+    """Obtém metadados e resoluções disponíveis de uma URL individual."""
+    from yt_dlp import YoutubeDL
+    opts = {"quiet": True, "no_warnings": True, "noplaylist": True,
+            "skip_download": True, "remote_components": ["ejs:github"]}
+    with YoutubeDL(opts) as ydl:
+        info = ydl.extract_info(url, download=False)
+    if not info or info.get("_type") == "playlist":
+        raise ValueError("Playlists não são aceitas nesta primeira versão.")
+    heights = sorted({item.get("height") for item in (info.get("formats") or [])
+                      if isinstance(item.get("height"), int) and item.get("height") > 0},
+                     reverse=True)
+    return {"id": info.get("id"), "title": info.get("title") or "Sem título",
+            "url": info.get("webpage_url") or url, "thumbnail": info.get("thumbnail"),
+            "duration": info.get("duration"),
+            "uploader": info.get("uploader") or info.get("channel") or "Canal desconhecido",
+            "heights": heights}
+
+
+def download_media(url: str, destination: str, media_type: str = "video",
+                   quality: str = "best", audio_format: str = "mp3",
+                   progress_hook=None) -> str:
+    """Baixa uma mídia em uma pasta exclusiva e retorna o caminho final."""
+    from yt_dlp import YoutubeDL
+    if media_type not in ("video", "audio"):
+        raise ValueError("Tipo de mídia inválido.")
+    opts = {"quiet": True, "no_warnings": True, "noplaylist": True,
+            "outtmpl": str(Path(destination) / "%(title).120B [%(id)s].%(ext)s"),
+            "overwrites": False, "continuedl": True,
+            "remote_components": ["ejs:github"]}
+    if media_type == "video":
+        if quality == "best":
+            opts["format"] = "bv*+ba/b"
+        else:
+            height = int(quality)
+            if height not in (144, 240, 360, 480, 720, 1080, 1440, 2160):
+                raise ValueError("Resolução não permitida.")
+            opts["format"] = f"bv*[height<={height}]+ba/b[height<={height}]"
+        opts["merge_output_format"] = "mkv"
+    else:
+        if audio_format not in ("mp3", "m4a", "opus", "flac", "wav"):
+            raise ValueError("Formato de áudio não permitido.")
+        opts["format"] = "bestaudio/best"
+        opts["postprocessors"] = [{
+            "key": "FFmpegExtractAudio", "preferredcodec": audio_format,
+            "preferredquality": "0"}]
+    if progress_hook:
+        opts["progress_hooks"] = [progress_hook]
+    with YoutubeDL(opts) as ydl:
+        ydl.download([url])
+    extensions = {".mkv", ".mp4", ".webm", ".mov", ".avi",
+                  ".mp3", ".m4a", ".opus", ".flac", ".wav"}
+    files = [p for p in Path(destination).iterdir()
+             if p.is_file() and p.suffix.lower() in extensions
+             and not p.name.endswith((".part", ".ytdl"))]
+    if not files:
+        raise RuntimeError("O arquivo final não foi encontrado.")
+    return str(max(files, key=lambda p: p.stat().st_mtime))
+
 if __name__ == "__main__":
     main()
