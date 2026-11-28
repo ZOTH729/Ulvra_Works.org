@@ -10,3 +10,30 @@
 @media(max-width:1100px){.main-content{padding:0 34px}.community-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.history-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.results-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:760px){.main-content{padding:0 19px}.topbar{height:64px;gap:13px}.brand{font-size:19px}.brand-mark{width:31px;height:31px}.topbar-search{height:36px;font-size:9px;padding:0 9px}.topbar-caption{display:none}.topbar-actions{gap:0}.icon-button{width:34px;height:34px}.welcome-section{grid-template-columns:1fr;gap:25px;padding:50px 0 42px}.welcome-section:after{right:-30%;top:0}.welcome-copy-block>p{font-size:12px}h1{font-size:clamp(42px,11vw,58px);letter-spacing:-3px}.search-box{padding:12px}.search-panel{height:54px;gap:8px;padding-left:10px}.search-panel input{font-size:10px}.search-submit{height:40px;padding:0 10px;font-size:9px}.search-submit span{display:none}.url-row{gap:7px}.url-hint{font-size:7px}.url-row input{font-size:9px;padding:0 8px}.url-submit{padding:0 8px;font-size:9px}.content-section{padding:24px 0 30px}.section-heading{align-items:start}.section-heading h2{font-size:19px}.section-description{max-width:270px;line-height:1.5}.live-indicator{font-size:7px;white-space:nowrap}.results-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.media-card{padding:8px}.media-card-actions{flex-direction:column}.preview-button,.prepare-button{min-height:34px}.preview-card{grid-template-columns:95px minmax(0,1fr);gap:11px;padding:10px}.preview-frame{height:145px}.preview-details h3{font-size:12px}.selected-card{grid-template-columns:1fr;gap:13px}.selected-cover{max-height:200px;aspect-ratio:16/9}.download-controls{align-items:stretch}.control-field{flex:1}.control-field select{width:100%;min-width:0}.primary-button{width:100%}.community-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.history-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.community-copy,.history-copy{padding:8px}.community-copy strong,.history-copy strong{font-size:9px}.community-copy span,.history-copy span{font-size:8px}.footer{flex-wrap:wrap;font-size:8px}.footer span:last-child{width:100%}}
 @media(max-width:430px){.main-content{padding:0 13px}.topbar{gap:8px}.topbar-search{font-size:8px}.community-grid,.history-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.media-card-actions{gap:5px}.preview-card{grid-template-columns:1fr}.preview-cover{display:none}.preview-frame{height:155px}.section-heading{gap:8px}.live-indicator{font-size:6px}.url-row{flex-wrap:wrap}.url-hint{width:100%}.url-row input{flex:1}}
+
+
+/* Título principal: brilho contínuo e discreto. */
+.welcome-copy-block h1 span{
+  display:inline-block;
+  color:var(--accent-hover);
+  background:linear-gradient(
+    110deg,
+    var(--accent-hover) 0%,
+    color-mix(in srgb,var(--accent-hover) 58%,white) 42%,
+    color-mix(in srgb,var(--accent-hover) 78%,white) 52%,
+    var(--accent-hover) 100%
+  );
+  background-size:220% 100%;
+  background-position:100% 50%;
+  -webkit-background-clip:text;
+  background-clip:text;
+  -webkit-text-fill-color:transparent;
+  animation:abyssd-title-shimmer 7s ease-in-out infinite;
+}
+@keyframes abyssd-title-shimmer{
+  0%,100%{background-position:100% 50%}
+  50%{background-position:0% 50%}
+}
+@media(prefers-reduced-motion:reduce){
+  .welcome-copy-block h1 span{animation:none;background-position:50% 50%}
+}
