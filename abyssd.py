@@ -656,10 +656,19 @@ def download_media(url: str, destination: str, media_type: str = "video",
     else:
         if audio_format not in ("mp3", "m4a", "opus", "flac", "wav"):
             raise ValueError("Formato de áudio não permitido.")
+        if audio_format == "wav":
+            raise ValueError("WAV não oferece suporte consistente à capa incorporada. Escolha MP3, M4A, OPUS ou FLAC.")
         opts["format"] = "bestaudio/best"
-        opts["postprocessors"] = [{
-            "key": "FFmpegExtractAudio", "preferredcodec": audio_format,
-            "preferredquality": "0"}]
+        opts["writethumbnail"] = True
+        opts["postprocessors"] = [
+            {
+                "key": "FFmpegExtractAudio",
+                "preferredcodec": audio_format,
+                "preferredquality": "0",
+            },
+            {"key": "EmbedThumbnail"},
+            {"key": "FFmpegMetadata", "add_metadata": True},
+        ]
     if progress_hook:
         opts["progress_hooks"] = [progress_hook]
     with YoutubeDL(opts) as ydl:
