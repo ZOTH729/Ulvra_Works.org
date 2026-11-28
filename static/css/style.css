@@ -274,3 +274,38 @@
     transition: none !important;
   }
 }
+
+
+/* Cena 3D real do hero: Three.js com fallback CSS */
+.welcome-section {
+  isolation: isolate;
+}
+.abyssd-3d-scene {
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  right: -2%;
+  width: 55%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  opacity: .82;
+  filter: saturate(1.08);
+}
+.welcome-copy-block,
+.welcome-section > .search-box {
+  position: relative;
+  z-index: 1;
+}
+@media (max-width: 760px) {
+  .abyssd-3d-scene {
+    top: 0;
+    right: -24%;
+    width: 88%;
+    height: 65%;
+    opacity: .28;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .abyssd-3d-scene { opacity: .16; }
+}
