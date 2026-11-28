@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import secrets
 import shutil
+import sqlite3
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -18,6 +19,7 @@ from abyssd import download_media, inspect_media, search_media
 ROOT = Path(__file__).resolve().parent
 TEMP_ROOT = ROOT / "downloads" / "temp"
 TEMP_ROOT.mkdir(parents=True, exist_ok=True)
+COMMUNITY_DB = ROOT / "downloads" / "community.sqlite3"
 HOST = os.environ.get("ABYSSD_HOST", "127.0.0.1")
 PORT = int(os.environ.get("ABYSSD_PORT", "9393"))
 MAX_ACTIVE_JOBS = max(1, min(int(os.environ.get("ABYSSD_MAX_JOBS", "2")), 4))
@@ -29,6 +31,40 @@ app.config["MAX_CONTENT_LENGTH"] = 8_000
 executor = ThreadPoolExecutor(max_workers=MAX_ACTIVE_JOBS)
 jobs = {}
 jobs_lock = threading.RLock()
+
+
+def init_community_db():
+    COMMUNITY_DB.parent.mkdir(parents=True, exist_ok=True)
+    with sqlite3.connect(COMMUNITY_DB) as db:
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS community_downloads (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                job_id TEXT NOT NULL UNIQUE,
+                title TEXT NOT NULL,
+                thumbnail TEXT,
+                uploader TEXT,
+                media_type TEXT NOT NULL,
+                file_format TEXT,
+                created_at TEXT NOT NULL
+            )
+        """)
+        db.execute("CREATE INDEX IF NOT EXISTS idx_community_created ON community_downloads(created_at DESC)")
+
+
+def record_community_download(job):
+    # O feed público registra somente a mídia. Não grava IP, usuário ou URL de origem.
+    path = Path(job["file_path"])
+    with sqlite3.connect(COMMUNITY_DB, timeout=10) as db:
+        db.execute("""
+            INSERT OR IGNORE INTO community_downloads
+            (job_id, title, thumbnail, uploader, media_type, file_format, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        """, (
+            job["id"], str(job.get("title") or "Mídia")[:180],
+            job.get("thumbnail"), str(job.get("uploader") or "")[:180],
+            job.get("media_type") or "audio", path.suffix.lower().lstrip("."),
+            utc_now(),
+        ))
 
 
 def utc_now():
@@ -177,7 +213,7 @@ def api_download():
             raise ValueError("Tipo de mídia inválido.")
         if quality not in ("best", "144", "240", "360", "480", "720", "1080", "1440", "2160"):
             raise ValueError("Qualidade inválida.")
-        if audio_format not in ("mp3", "m4a", "opus", "flac", "wav"):
+        if audio_format not in ("mp3", "m4a", "opus", "flac"):
             raise ValueError("Formato de áudio inválido.")
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
@@ -193,6 +229,7 @@ def api_download():
             "id": job_id, "status": "queued", "progress": 0,
             "title": str(data.get("title") or "Preparando mídia")[:180],
             "media_type": media_type, "duration": data.get("duration"),
+            "quality": quality, "audio_format": audio_format,
             "thumbnail": data.get("thumbnail"), "uploader": data.get("uploader"),
             "created_at": utc_now(), "updated_at": utc_now(), "created_ts": time.time(),
             "folder": str(folder), "file_path": None, "error": None,
@@ -211,6 +248,19 @@ def api_status(job_id):
         return jsonify({"job": public_job(job)})
 
 
+@app.get("/api/community")
+def api_community():
+    with sqlite3.connect(COMMUNITY_DB, timeout=10) as db:
+        db.row_factory = sqlite3.Row
+        rows = db.execute("""
+            SELECT title, thumbnail, uploader, media_type, file_format, created_at
+            FROM community_downloads
+            ORDER BY created_at DESC
+            LIMIT 18
+        """).fetchall()
+    return jsonify({"items": [dict(row) for row in rows]})
+
+
 @app.get("/api/history")
 def api_history():
     with jobs_lock:
@@ -227,6 +277,10 @@ def api_file(job_id):
         path = Path(job["file_path"])
         if not path.is_file():
             return jsonify({"error": "Arquivo não encontrado."}), 404
+    try:
+        record_community_download(job)
+    except Exception:
+        app.logger.exception("Não foi possível registrar a atividade da comunidade")
     response = send_file(path, as_attachment=True, download_name=path.name)
     response.call_on_close(lambda: remove_job_files(job_id))
     return response
@@ -238,6 +292,7 @@ def request_too_large(_error):
 
 
 if __name__ == "__main__":
+    init_community_db()
     cleanup_orphaned_temp_dirs()
     threading.Thread(target=cleanup_loop, daemon=True, name="abyssd-cleanup").start()
     app.run(host=HOST, port=PORT, threaded=True, debug=False)
