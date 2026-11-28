@@ -84,6 +84,18 @@ def remove_job_files(job_id):
         shutil.rmtree(folder, ignore_errors=True)
 
 
+
+def cleanup_orphaned_temp_dirs():
+    """Remove diretórios que sobraram de uma execução anterior do servidor."""
+    cutoff = time.time() - JOB_TTL_SECONDS
+    for folder in TEMP_ROOT.iterdir():
+        try:
+            if folder.is_dir() and folder.stat().st_mtime < cutoff:
+                shutil.rmtree(folder, ignore_errors=True)
+        except OSError:
+            app.logger.warning("Não foi possível limpar diretório temporário: %s", folder)
+
+
 def cleanup_loop():
     while True:
         time.sleep(60)
@@ -226,5 +238,6 @@ def request_too_large(_error):
 
 
 if __name__ == "__main__":
+    cleanup_orphaned_temp_dirs()
     threading.Thread(target=cleanup_loop, daemon=True, name="abyssd-cleanup").start()
     app.run(host=HOST, port=PORT, threaded=True, debug=False)
