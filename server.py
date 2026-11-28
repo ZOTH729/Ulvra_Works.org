@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parent
 TEMP_ROOT = ROOT / "downloads" / "temp"
 TEMP_ROOT.mkdir(parents=True, exist_ok=True)
 HOST = os.environ.get("ABYSSD_HOST", "127.0.0.1")
-PORT = int(os.environ.get("ABYSSD_PORT", "9392"))
+PORT = int(os.environ.get("ABYSSD_PORT", "9393"))
 MAX_ACTIVE_JOBS = max(1, min(int(os.environ.get("ABYSSD_MAX_JOBS", "2")), 4))
 JOB_TTL_SECONDS = int(os.environ.get("ABYSSD_JOB_TTL", "2700"))
 ALLOWED_HOSTS = ("youtube.com", "youtu.be", "soundcloud.com")
