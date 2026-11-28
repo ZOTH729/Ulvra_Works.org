@@ -214,7 +214,7 @@ async function startDownload() {
         audio_format: $("#audioFormat").value
       })
     });
-    renderJob(data.job); pollJob(data.job.id); loadHistory();
+    renderJob(data.job); pollJob(data.job.id);
   } catch (error) {
     toast(error.message); button.disabled = false; button.textContent = "Processar download";
   }
@@ -258,30 +258,13 @@ function pollJob(id) {
       const data = await api("/api/status/" + encodeURIComponent(id));
       renderJob(data.job);
       if (["completed","failed","expired"].includes(data.job.status)) {
-        clearInterval(state.pollTimer); state.pollTimer = null; loadHistory();
+        clearInterval(state.pollTimer); state.pollTimer = null;
       }
     } catch (error) {
       clearInterval(state.pollTimer); state.pollTimer = null; toast(error.message);
     }
   };
   poll(); state.pollTimer = setInterval(poll, 1400);
-}
-function renderHistory(items) {
-  const grid = $("#historyGrid"); grid.replaceChildren();
-  if (!items.length) {
-    grid.append(emptyState("Nada por aqui ainda", "Os conteúdos que você processar aparecerão nesta área."));
-    return;
-  }
-  items.forEach((item) => {
-    const card = document.createElement("article"); card.className = "history-card";
-    card.append(makeCover(item, "history-cover"));
-    const copy = document.createElement("div"); copy.className = "history-copy";
-    const title = document.createElement("strong"); title.textContent = item.title || "Mídia";
-    const status = document.createElement("span");
-    const labels = { queued:"Na fila", processing:"Processando", completed:"Processado", failed:"Falhou", expired:"Expirado" };
-    status.textContent = labels[item.status] || item.status;
-    copy.append(title,status); card.append(copy); grid.append(card);
-  });
 }
 function renderCommunity(items) {
   const grid = $("#communityGrid"); grid.replaceChildren();
@@ -300,9 +283,6 @@ function renderCommunity(items) {
     copy.append(title,creator,meta); card.append(copy); grid.append(card);
   });
 }
-async function loadHistory() {
-  try { const data = await api("/api/history"); renderHistory(data.items || []); } catch (_) {}
-}
 async function loadCommunity() {
   try { const data = await api("/api/community"); renderCommunity(data.items || []); } catch (_) {}
 }
@@ -318,7 +298,6 @@ let savedTheme = null;
 try { savedTheme = localStorage.getItem("abyssd-theme"); } catch (_) {}
 setTheme(savedTheme === "light" ? "light" : "dark");
 $("#themeToggle").addEventListener("click", () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
-loadHistory();
 loadCommunity();
 
 /* Player compartilhado: usa o player oficial da origem, sem copiar áudio ao servidor. */
@@ -342,7 +321,7 @@ function initCommunityRadio() {
         : parsed.searchParams.get("v") || parsed.pathname.match(/^\/(?:shorts|embed)\/([^/?]+)/)?.[1];
       if (!id || !/^[A-Za-z0-9_-]{11}$/.test(id)) return null;
       const frame = document.createElement("iframe");
-      frame.src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(id) + "?autoplay=1&controls=1&playsinline=1&rel=0";
+      frame.src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(id) + "?autoplay=0&controls=1&playsinline=1&rel=0";
       frame.title = "Trilha da comunidade no YouTube";
       frame.allow = "autoplay; encrypted-media; picture-in-picture";
       frame.referrerPolicy = "strict-origin-when-cross-origin";
@@ -353,7 +332,7 @@ function initCommunityRadio() {
     if (host === "soundcloud.com" || host.endsWith(".soundcloud.com")) {
       const widget = new URL("https://w.soundcloud.com/player/");
       widget.searchParams.set("url", parsed.href);
-      widget.searchParams.set("auto_play", "true");
+      widget.searchParams.set("auto_play", "false");
       widget.searchParams.set("hide_related", "true");
       widget.searchParams.set("show_comments", "false");
       widget.searchParams.set("show_user", "true");
