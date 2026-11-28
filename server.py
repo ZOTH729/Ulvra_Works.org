@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import os
 import secrets
+import subprocess
+import mimetypes
 import shutil
 import sqlite3
 import threading
@@ -20,6 +22,9 @@ ROOT = Path(__file__).resolve().parent
 TEMP_ROOT = ROOT / "downloads" / "temp"
 TEMP_ROOT.mkdir(parents=True, exist_ok=True)
 COMMUNITY_DB = ROOT / "downloads" / "community.sqlite3"
+COMMUNITY_TRACK_ROOT = ROOT / "downloads" / "community_now"
+COMMUNITY_TRACK_ROOT.mkdir(parents=True, exist_ok=True)
+COMMUNITY_TRACK_LOCK = threading.Lock()
 HOST = os.environ.get("ABYSSD_HOST", "127.0.0.1")
 PORT = int(os.environ.get("ABYSSD_PORT", "9393"))
 MAX_ACTIVE_JOBS = max(1, min(int(os.environ.get("ABYSSD_MAX_JOBS", "2")), 4))
@@ -49,6 +54,18 @@ def init_community_db():
             )
         """)
         db.execute("CREATE INDEX IF NOT EXISTS idx_community_created ON community_downloads(created_at DESC)")
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS community_now (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                title TEXT NOT NULL,
+                thumbnail TEXT,
+                uploader TEXT,
+                media_type TEXT NOT NULL,
+                filename TEXT NOT NULL,
+                mime_type TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+        """)
 
 
 def record_community_download(job):
@@ -65,6 +82,77 @@ def record_community_download(job):
             job.get("media_type") or "audio", path.suffix.lower().lstrip("."),
             utc_now(),
         ))
+
+
+
+def publish_community_track(job):
+    """Mantém somente a trilha atual da comunidade, separada dos downloads temporários."""
+    source = Path(job["file_path"])
+    if not source.is_file():
+        raise FileNotFoundError("Arquivo da mídia não existe.")
+
+    with COMMUNITY_TRACK_LOCK:
+        temp_path = COMMUNITY_TRACK_ROOT / (".incoming-" + str(job["id"]) + ".mp3")
+        target = COMMUNITY_TRACK_ROOT / "current.mp3"
+        published = False
+
+        try:
+            # Extrai apenas o áudio. O navegador recebe um MP3 contínuo, sem vídeo.
+            subprocess.run(
+                ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error",
+                 "-y", "-i", str(source), "-vn", "-codec:a", "libmp3lame",
+                 "-b:a", "160k", str(temp_path)],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                timeout=180, check=True
+            )
+            os.replace(temp_path, target)
+            published = True
+        except (OSError, subprocess.SubprocessError):
+            temp_path.unlink(missing_ok=True)
+            # Sem ffmpeg, ainda é possível publicar arquivos que já são áudio.
+            if job.get("media_type") == "audio":
+                suffix = source.suffix.lower()
+                allowed = {".mp3", ".m4a", ".opus", ".ogg", ".flac", ".wav", ".aac", ".webm"}
+                if suffix not in allowed:
+                    raise RuntimeError("Formato de áudio não suportado para a trilha.")
+                target = COMMUNITY_TRACK_ROOT / ("current" + suffix)
+                temp_copy = COMMUNITY_TRACK_ROOT / (".incoming-" + str(job["id"]) + suffix)
+                shutil.copy2(source, temp_copy)
+                os.replace(temp_copy, target)
+                published = True
+            else:
+                raise RuntimeError("Não foi possível extrair o áudio do vídeo. Verifique se o ffmpeg está instalado.")
+
+        if not published:
+            return
+
+        mime_type = mimetypes.guess_type(target.name)[0] or "audio/mpeg"
+        with sqlite3.connect(COMMUNITY_DB, timeout=10) as db:
+            db.execute("""
+                INSERT INTO community_now
+                (id, title, thumbnail, uploader, media_type, filename, mime_type, updated_at)
+                VALUES (1, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET
+                    title=excluded.title,
+                    thumbnail=excluded.thumbnail,
+                    uploader=excluded.uploader,
+                    media_type=excluded.media_type,
+                    filename=excluded.filename,
+                    mime_type=excluded.mime_type,
+                    updated_at=excluded.updated_at
+            """, (
+                str(job.get("title") or "Mídia")[:180],
+                job.get("thumbnail"),
+                str(job.get("uploader") or "")[:180],
+                job.get("media_type") or "audio",
+                target.name,
+                mime_type,
+                utc_now(),
+            ))
+
+        for old_file in COMMUNITY_TRACK_ROOT.glob("current.*"):
+            if old_file != target:
+                old_file.unlink(missing_ok=True)
 
 
 def utc_now():
@@ -271,6 +359,39 @@ def api_status(job_id):
         return jsonify({"job": public_job(job)})
 
 
+@app.get("/api/community/now")
+def api_community_now():
+    with sqlite3.connect(COMMUNITY_DB, timeout=10) as db:
+        db.row_factory = sqlite3.Row
+        row = db.execute("""
+            SELECT title, thumbnail, uploader, media_type, updated_at
+            FROM community_now WHERE id = 1
+        """).fetchone()
+    if not row:
+        return jsonify({"track": None})
+    return jsonify({"track": {
+        **dict(row),
+        "audio_url": "/api/community/now/audio?v=" + str(row["updated_at"])
+    }})
+
+
+@app.get("/api/community/now/audio")
+def api_community_now_audio():
+    with sqlite3.connect(COMMUNITY_DB, timeout=10) as db:
+        row = db.execute(
+            "SELECT filename, mime_type FROM community_now WHERE id = 1"
+        ).fetchone()
+    if not row:
+        return jsonify({"error": "A comunidade ainda não tem uma trilha."}), 404
+    path = COMMUNITY_TRACK_ROOT / row[0]
+    if not path.is_file():
+        return jsonify({"error": "A trilha atual está indisponível."}), 404
+    return send_file(
+        path, mimetype=row[1], as_attachment=False,
+        conditional=True, max_age=0
+    )
+
+
 @app.get("/api/community")
 def api_community():
     with sqlite3.connect(COMMUNITY_DB, timeout=10) as db:
@@ -300,6 +421,10 @@ def api_file(job_id):
         path = Path(job["file_path"])
         if not path.is_file():
             return jsonify({"error": "Arquivo não encontrado."}), 404
+    try:
+        publish_community_track(job)
+    except Exception:
+        app.logger.exception("Não foi possível atualizar a trilha da comunidade")
     try:
         record_community_download(job)
     except Exception:
