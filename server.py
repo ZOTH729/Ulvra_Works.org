@@ -49,10 +49,17 @@ def init_community_db():
             )
         """)
         db.execute("CREATE INDEX IF NOT EXISTS idx_community_created ON community_downloads(created_at DESC)")
+
+        # Migra o formato antigo sem apagar o restante do banco.
+        columns = {
+            row[1] for row in db.execute("PRAGMA table_info(community_now)").fetchall()
+        }
+        if columns and "source_url" not in columns:
+            db.execute("ALTER TABLE community_now RENAME TO community_now_legacy")
+
         # A trilha guarda apenas a URL original da plataforma, nunca um arquivo de áudio.
-        db.execute("DROP TABLE IF EXISTS community_now")
         db.execute("""
-            CREATE TABLE community_now (
+            CREATE TABLE IF NOT EXISTS community_now (
                 id INTEGER PRIMARY KEY CHECK (id = 1),
                 title TEXT NOT NULL,
                 thumbnail TEXT,
