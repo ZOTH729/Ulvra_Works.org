@@ -266,26 +266,6 @@ function pollJob(id) {
   };
   poll(); state.pollTimer = setInterval(poll, 1400);
 }
-function renderCommunity(items) {
-  const grid = $("#communityGrid"); grid.replaceChildren();
-  if (!items.length) {
-    grid.append(emptyState("A comunidade está começando", "Os downloads feitos pela plataforma aparecerão aqui."));
-    return;
-  }
-  items.forEach((item) => {
-    const card = document.createElement("article"); card.className = "community-card";
-    card.append(makeCover(item, "community-cover"));
-    const copy = document.createElement("div"); copy.className = "community-copy";
-    const title = document.createElement("strong"); title.textContent = item.title || "Mídia";
-    const creator = document.createElement("span"); creator.textContent = item.uploader || "Fonte original";
-    const meta = document.createElement("small");
-    meta.textContent = [String(item.file_format || "").toUpperCase(), safeDate(item.created_at)].filter(Boolean).join(" · ");
-    copy.append(title,creator,meta); card.append(copy); grid.append(card);
-  });
-}
-async function loadCommunity() {
-  try { const data = await api("/api/community"); renderCommunity(data.items || []); } catch (_) {}
-}
 function setTheme(theme) {
   document.documentElement.dataset.theme = theme;
   const toggle = $("#themeToggle");
@@ -298,7 +278,6 @@ let savedTheme = null;
 try { savedTheme = localStorage.getItem("abyssd-theme"); } catch (_) {}
 setTheme(savedTheme === "light" ? "light" : "dark");
 $("#themeToggle").addEventListener("click", () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
-loadCommunity();
 
 /* Player compartilhado: usa o player oficial da origem, sem copiar áudio ao servidor. */
 function initCommunityRadio() {
