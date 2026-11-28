@@ -6,9 +6,6 @@
   <meta name="theme-color" content="#101014">
   <meta name="description" content="Abyssd.io — pesquise, ouça prévias e organize seus downloads.">
   <title>Abyssd.io — sua mídia em um só lugar</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/css/style.css">
 </head>
 <body>
@@ -87,6 +84,18 @@
 <audio id="communityAudio" preload="none" loop></audio>
 <div class="toast-region" id="toastRegion" aria-live="polite"></div>
 <script src="/static/js/app.js" defer></script>
-<script type="module" src="/static/js/abyssd-3d.js"></script>
+<script type="module">
+  // A cena 3D só inicia depois do carregamento principal e em período ocioso.
+  const startAbyssd3D = () => import("/static/js/abyssd-3d.js").catch(() => {});
+  const scheduleAbyssd3D = () => {
+    if ("requestIdleCallback" in window) {
+      window.requestIdleCallback(startAbyssd3D, { timeout: 2500 });
+    } else {
+      window.setTimeout(startAbyssd3D, 1200);
+    }
+  };
+  if (document.readyState === "complete") scheduleAbyssd3D();
+  else window.addEventListener("load", scheduleAbyssd3D, { once: true });
+</script>
 </body>
 </html>
