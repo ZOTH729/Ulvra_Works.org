@@ -1,70 +1,54 @@
-<!doctype html>
-<html lang="pt-BR" data-theme="dark">
+<!DOCTYPE html>
+<html lang="pt-BR">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101014">
-  <meta name="description" content="Abyssd.io — pesquise, ouça prévias e organize seus downloads.">
-  <title>Abyssd.io — sua mídia em um só lugar</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/style.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Portal de projetos da Ulvra Works.">
+    <meta name="theme-color" content="#ffffff">
+    <title>Ulvra Works</title>
+    <link rel="stylesheet" href="/assets/css/style.css">
 </head>
 <body>
-<div class="app-shell">
-  <main class="main-content" id="home">
-    <header class="topbar">
-      <a class="brand" href="/"><span class="brand-mark">a</span><span>abyssd<span class="brand-dot">.</span>io</span></a>
-      <div class="topbar-search" role="search"><span>⌕</span><span>Encontre músicas, vídeos e muito mais</span></div>
-      <div class="topbar-actions"><span class="topbar-caption">MEDIA WORKSPACE</span><button class="icon-button" id="themeToggle" type="button" aria-label="Alternar tema">◐</button></div>
+    <header class="site-header">
+        <a class="brand" href="/">Ulvra Works</a>
+        <span class="header-label">Projetos</span>
     </header>
 
-    <section class="welcome-section" id="search">
-      <div class="welcome-copy-block">
-        <div class="eyebrow"><span class="eyebrow-line"></span>DESCUBRA SUA PRÓXIMA MÍDIA</div>
-        <h1>O que vamos<br><span>encontrar hoje?</span></h1>
-        <p>Pesquise pelo título ou cole um link. Ouça antes de baixar.</p>
-      </div>
-      <div class="search-box">
-        <form class="search-panel" id="searchForm">
-          <span class="search-symbol">⌕</span>
-          <input id="searchInput" type="search" placeholder="Pesquisar músicas, vídeos, criadores..." autocomplete="off" maxlength="160">
-          <button class="search-submit" type="submit">Pesquisar <span>→</span></button>
-        </form>
-        <div class="url-row"><span class="url-hint">LINK DIRETO</span><input id="urlInput" type="url" placeholder="Cole um link do YouTube ou SoundCloud"><button class="url-submit" id="inspectButton" type="button">Analisar link</button></div>
-      </div>
-    </section>
+    <main class="container">
+        <section class="intro" aria-labelledby="page-title">
+            <h1 id="page-title">Nossos projetos</h1>
+            <p>Escolha um projeto para continuar.</p>
+        </section>
 
-    <section class="content-section results-section" id="resultsSection" hidden>
-      <div class="section-heading"><div><span class="section-kicker">ENCONTRADO PARA VOCÊ</span><h2 id="resultsTitle">Resultados</h2></div><span class="result-count" id="resultCount"></span></div>
-      <div class="results-grid" id="resultsGrid"></div>
-    </section>
+        <section class="project-list" aria-label="Projetos disponíveis">
+            <article class="project-card">
+                <div>
+                    <span class="project-index">01</span>
+                    <h2>LDBD.27</h2>
+                    <p>Lar Dos Bem Distantes.</p>
+                </div>
+                <a class="project-link" href="/ldbd/">
+                    <span>Acessar projeto</span>
+                    <span aria-hidden="true">→</span>
+                </a>
+            </article>
 
-    <section class="content-section preview-section" id="previewSection" hidden>
-      <div class="section-heading"><div><span class="section-kicker">ESCUTE ANTES</span><h2>Prévia da mídia</h2></div><button class="text-button" id="closePreview" type="button">Fechar ×</button></div>
-      <div class="preview-card" id="previewCard"></div>
-    </section>
+            <article class="project-card">
+                <div>
+                    <span class="project-index">02</span>
+                    <h2>Abyssd.io</h2>
+                    <p>Plataforma de áudio.</p>
+                </div>
+                <a class="project-link" href="/abyssd/">
+                    <span>Acessar projeto</span>
+                    <span aria-hidden="true">→</span>
+                </a>
+            </article>
+        </section>
+    </main>
 
-    <section class="content-section selected-section" id="selectedSection" hidden>
-      <div class="section-heading"><div><span class="section-kicker">PRÓXIMO PASSO</span><h2>Preparar download</h2></div></div>
-      <div class="selected-card" id="selectedCard"></div>
-    </section>
-
-    <section class="content-section community-section" id="communitySection">
-      <div class="section-heading"><div><span class="section-kicker">MOVIMENTO NA COMUNIDADE</span><h2>Baixados pela comunidade</h2><p class="section-description">Descubra o que outras pessoas estão levando com elas.</p></div><span class="live-indicator"><i></i> ATIVIDADE RECENTE</span></div>
-      <div class="community-grid" id="communityGrid"><div class="empty-state"><span class="empty-icon">◈</span><strong>A comunidade está começando</strong><p>Os downloads compartilhados aparecerão aqui.</p></div></div>
-    </section>
-
-    <section class="content-section history-section" id="library">
-      <div class="section-heading"><div><span class="section-kicker">SUA BIBLIOTECA</span><h2>Seu histórico</h2><p class="section-description">Mídias processadas nesta sessão do servidor.</p></div></div>
-      <div class="history-grid" id="historyGrid"><div class="empty-state"><span class="empty-icon">▤</span><strong>Nada por aqui ainda</strong><p>Os conteúdos que você processar aparecerão nesta área.</p></div></div>
-    </section>
-
-    <footer class="footer"><span>abyssd.io</span><span>Pesquise · Ouça · Baixe</span><span>Use apenas conteúdos que você tem autorização para baixar.</span></footer>
-  </main>
-</div>
-<div class="toast-region" id="toastRegion" aria-live="polite"></div>
-<script src="/static/js/app.js" defer></script>
+    <footer class="site-footer">
+        <p>Ulvra Works <span aria-hidden="true">·</span> 2026</p>
+    </footer>
 </body>
 </html>

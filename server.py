@@ -171,6 +171,16 @@ def index():
     return send_from_directory(ROOT, "index.html")
 
 
+@app.get("/assets/<path:filename>")
+def portal_assets(filename):
+    return send_from_directory(ROOT / "assets", filename)
+
+
+@app.get("/abyssd")
+@app.get("/abyssd/")
+def abyssd_index():
+    return send_from_directory(ROOT / "abyssd", "index.html")
+
 @app.get("/api/health")
 def health():
     return jsonify({"status": "ok", "service": "Abyssd.io"})

@@ -6,3 +6,7 @@ venv/
 downloads/temp/*
 !downloads/temp/.gitkeep
 config/config.json
+
+# Dados locais e logs
+downloads/
+server.log
