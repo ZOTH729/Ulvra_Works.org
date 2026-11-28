@@ -321,41 +321,54 @@ $("#themeToggle").addEventListener("click", () => setTheme(document.documentElem
 loadHistory();
 loadCommunity();
 
-/* Trilha sonora compartilhada da comunidade */
+/* Player compartilhado: usa o player oficial da origem, sem copiar áudio ao servidor. */
 function initCommunityRadio() {
-  const audio = $("#communityAudio");
   const player = $("#communityRadio");
-  const toggle = $("#radioToggle");
   const title = $("#radioTitle");
   const artist = $("#radioArtist");
   const status = $("#radioStatus");
-  const cover = $("#radioCover");
-  const fallback = $("#radioCoverFallback");
-  const volume = $("#radioVolume");
-  if (!audio || !player || !toggle) return;
-
-  audio.volume = Number(volume.value || 0.32);
-  audio.loop = true;
+  const embed = $("#radioEmbed");
+  if (!player || !embed) return;
   let currentTrackKey = "";
 
-  function setStatus(message) {
-    status.textContent = message;
-  }
-  function syncButton() {
-    const playing = !audio.paused;
-    toggle.textContent = playing ? "Ⅱ" : "▶";
-    toggle.setAttribute("aria-label", playing ? "Pausar trilha" : "Reproduzir trilha");
-  }
-  async function tryPlay() {
-    if (!audio.src) return;
-    try {
-      await audio.play();
-      setStatus("TOCANDO PARA A COMUNIDADE");
-    } catch (_) {
-      setStatus("REPRODUÇÃO AGUARDANDO INTERAÇÃO");
+  function buildEmbed(sourceUrl) {
+    let parsed;
+    try { parsed = new URL(sourceUrl); } catch (_) { return null; }
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+
+    if (host === "youtu.be" || host === "youtube.com" || host === "m.youtube.com" || host === "music.youtube.com") {
+      const id = host === "youtu.be"
+        ? parsed.pathname.split("/").filter(Boolean)[0]
+        : parsed.searchParams.get("v") || parsed.pathname.match(/^\/(?:shorts|embed)\/([^/?]+)/)?.[1];
+      if (!id || !/^[A-Za-z0-9_-]{11}$/.test(id)) return null;
+      const frame = document.createElement("iframe");
+      frame.src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(id) + "?autoplay=1&controls=1&playsinline=1&rel=0";
+      frame.title = "Trilha da comunidade no YouTube";
+      frame.allow = "autoplay; encrypted-media; picture-in-picture";
+      frame.referrerPolicy = "strict-origin-when-cross-origin";
+      frame.allowFullscreen = true;
+      return frame;
     }
-    syncButton();
+
+    if (host === "soundcloud.com" || host.endsWith(".soundcloud.com")) {
+      const widget = new URL("https://w.soundcloud.com/player/");
+      widget.searchParams.set("url", parsed.href);
+      widget.searchParams.set("auto_play", "true");
+      widget.searchParams.set("hide_related", "true");
+      widget.searchParams.set("show_comments", "false");
+      widget.searchParams.set("show_user", "true");
+      widget.searchParams.set("visual", "false");
+      const frame = document.createElement("iframe");
+      frame.src = widget.href;
+      frame.title = "Trilha da comunidade no SoundCloud";
+      frame.allow = "autoplay";
+      frame.loading = "lazy";
+      frame.referrerPolicy = "strict-origin-when-cross-origin";
+      return frame;
+    }
+    return null;
   }
+
   async function refreshTrack() {
     try {
       const response = await fetch("/api/community/now", { cache: "no-store" });
@@ -363,61 +376,26 @@ function initCommunityRadio() {
       const data = await response.json();
       const track = data.track;
       if (!track) {
-        if (!currentTrackKey) setStatus("AGUARDANDO O PRÓXIMO DOWNLOAD");
+        if (!currentTrackKey) status.textContent = "AGUARDANDO MÍDIA";
         return;
       }
-      const key = track.updated_at + "|" + track.audio_url;
+      const key = track.updated_at + "|" + track.source_url;
       if (key === currentTrackKey) return;
       currentTrackKey = key;
-
       title.textContent = track.title || "Mídia da comunidade";
-      artist.textContent = [
-        track.uploader || "Fonte desconhecida",
-        track.media_type === "video" ? "áudio do vídeo" : "música"
-      ].join(" · ");
-
-      if (track.thumbnail && /^https?:\/\//i.test(track.thumbnail)) {
-        cover.src = track.thumbnail;
-        cover.hidden = false;
-        fallback.hidden = true;
-      } else {
-        cover.removeAttribute("src");
-        cover.hidden = true;
-        fallback.hidden = false;
+      artist.textContent = [track.uploader || "Fonte original", track.media_type === "video" ? "vídeo" : "áudio"].join(" · ");
+      const frame = buildEmbed(track.source_url);
+      embed.replaceChildren();
+      if (!frame) {
+        status.textContent = "FONTE NÃO SUPORTADA";
+        return;
       }
-
-      audio.pause();
-      audio.src = track.audio_url;
-      audio.load();
-      setStatus("NOVA TRILHA DA COMUNIDADE");
-      await tryPlay();
+      embed.append(frame);
+      status.textContent = "PLAYER DA PLATAFORMA";
     } catch (_) {
-      setStatus("TRILHA INDISPONÍVEL");
+      status.textContent = "TRILHA INDISPONÍVEL";
     }
   }
-
-  toggle.addEventListener("click", () => {
-    if (audio.paused) tryPlay();
-    else audio.pause();
-  });
-  volume.addEventListener("input", () => {
-    audio.volume = Number(volume.value);
-  });
-  audio.addEventListener("play", syncButton);
-  audio.addEventListener("pause", syncButton);
-  audio.addEventListener("ended", () => {
-    audio.currentTime = 0;
-    tryPlay();
-  });
-
-  // Tenta novamente após uma interação normal com a página, sem abrir caixas de permissão.
-  document.addEventListener("pointerdown", (event) => {
-    if (!event.target.closest("#communityRadio") && audio.paused && audio.src) tryPlay();
-  }, { passive: true });
-  document.addEventListener("keydown", (event) => {
-    if (!event.target.closest("#communityRadio") && audio.paused && audio.src) tryPlay();
-  });
-
   refreshTrack();
   window.setInterval(refreshTrack, 6000);
 }
