@@ -12,28 +12,47 @@
 @media(max-width:430px){.main-content{padding:0 13px}.topbar{gap:8px}.topbar-search{font-size:8px}.community-grid,.history-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.media-card-actions{gap:5px}.preview-card{grid-template-columns:1fr}.preview-cover{display:none}.preview-frame{height:155px}.section-heading{gap:8px}.live-indicator{font-size:6px}.url-row{flex-wrap:wrap}.url-hint{width:100%}.url-row input{flex:1}}
 
 
-/* Título principal: brilho contínuo e discreto. */
-.welcome-copy-block h1 span{
-  display:inline-block;
-  color:var(--accent-hover);
-  background:linear-gradient(
-    110deg,
+
+/* Abyssd: animacao continua do titulo principal */
+.welcome-copy-block h1 span {
+  display: inline-block;
+  color: var(--accent-hover);
+  background: linear-gradient(
+    105deg,
     var(--accent-hover) 0%,
-    color-mix(in srgb,var(--accent-hover) 58%,white) 42%,
-    color-mix(in srgb,var(--accent-hover) 78%,white) 52%,
-    var(--accent-hover) 100%
+    #ffffff 24%,
+    var(--accent) 43%,
+    #d9c7ff 58%,
+    var(--accent-hover) 76%,
+    #ffffff 100%
   );
-  background-size:220% 100%;
-  background-position:100% 50%;
-  -webkit-background-clip:text;
-  background-clip:text;
-  -webkit-text-fill-color:transparent;
-  animation:abyssd-title-shimmer 7s ease-in-out infinite;
+  background-size: 300% 100%;
+  background-position: 0% 50%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation:
+    abyssd-title-flow 5s ease-in-out infinite,
+    abyssd-title-float 3.2s ease-in-out infinite;
+  will-change: background-position, transform, filter;
 }
-@keyframes abyssd-title-shimmer{
-  0%,100%{background-position:100% 50%}
-  50%{background-position:0% 50%}
+
+@keyframes abyssd-title-flow {
+  0% { background-position: 0% 50%; filter: brightness(1); }
+  50% { background-position: 100% 50%; filter: brightness(1.35); }
+  100% { background-position: 0% 50%; filter: brightness(1); }
 }
-@media(prefers-reduced-motion:reduce){
-  .welcome-copy-block h1 span{animation:none;background-position:50% 50%}
+
+@keyframes abyssd-title-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome-copy-block h1 span {
+    animation: none;
+    background-position: 50% 50%;
+    transform: none;
+    filter: none;
+  }
 }
