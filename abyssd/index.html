@@ -63,25 +63,14 @@
   </main>
 </div>
 <section class="community-radio" id="communityRadio" aria-label="Trilha sonora da comunidade">
-  <div class="radio-track">
-    <img id="radioCover" src="" alt="" hidden>
-    <div class="radio-cover-fallback" id="radioCoverFallback">♫</div>
-    <div class="radio-copy">
-      <span class="radio-kicker">TRILHA DA COMUNIDADE</span>
-      <strong id="radioTitle">Aguardando o próximo download</strong>
-      <span id="radioArtist">A música mais recente da comunidade tocará aqui.</span>
-    </div>
+  <div class="radio-copy">
+    <span class="radio-kicker">TRILHA DA COMUNIDADE</span>
+    <strong id="radioTitle">Aguardando o próximo download</strong>
+    <span id="radioArtist">A origem da mídia mais recente será reproduzida aqui.</span>
   </div>
-  <div class="radio-controls">
-    <button type="button" class="radio-play" id="radioToggle" aria-label="Reproduzir trilha">▶</button>
-    <span id="radioStatus">AO VIVO</span>
-  </div>
-  <label class="radio-volume" aria-label="Volume">
-    <span>♫</span>
-    <input id="radioVolume" type="range" min="0" max="1" step="0.01" value="0.32">
-  </label>
+  <div class="radio-controls"><span id="radioStatus">AGUARDANDO MÍDIA</span></div>
+  <div class="radio-embed" id="radioEmbed" aria-live="polite"></div>
 </section>
-<audio id="communityAudio" preload="none" loop></audio>
 <div class="toast-region" id="toastRegion" aria-live="polite"></div>
 <script src="/static/js/app.js" defer></script>
 <script type="module">
