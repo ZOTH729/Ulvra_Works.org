@@ -275,9 +275,13 @@ def nimbo_create_inbox():
     return nimbo_no_store(response)
 
 
-@app.get("/api/nimbo/inboxes/<access_token>")
-def nimbo_get_inbox(access_token):
-    if len(access_token) > 128:
+@app.get("/api/nimbo/inbox")
+def nimbo_get_inbox():
+    authorization = request.headers.get("Authorization", "")
+    if not authorization.startswith("Bearer "):
+        return jsonify({"error": "Acesso à caixa não autorizado."}), 401
+    access_token = authorization[7:].strip()
+    if not access_token or len(access_token) > 128:
         return jsonify({"error": "Caixa inválida ou expirada."}), 404
 
     token_hash = nimbo_token_hash(access_token)
