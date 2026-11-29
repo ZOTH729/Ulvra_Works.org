@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import os
-import secrets
 import shutil
-import sqlite3
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -35,62 +33,6 @@ jobs_lock = threading.RLock()
 
 def utc_now():
     return datetime.now(timezone.utc).isoformat()
-
-NIMBO_DATA = ROOT / "data"
-NIMBO_DB = NIMBO_DATA / "nimbo.sqlite3"
-NIMBO_DOMAIN = os.environ.get("NIMBO_DOMAIN", "").strip().lower().rstrip(".")
-NIMBO_TTL_SECONDS = max(300, min(int(os.environ.get("NIMBO_TTL_SECONDS", "3600")), 86400))
-
-
-def init_nimbo_db():
-    """Prepara o armazenamento persistente das caixas do Nimbo."""
-    NIMBO_DATA.mkdir(parents=True, exist_ok=True)
-    with sqlite3.connect(NIMBO_DB, timeout=10) as db:
-        db.execute("""
-            CREATE TABLE IF NOT EXISTS nimbo_inboxes (
-                id TEXT PRIMARY KEY,
-                address TEXT NOT NULL UNIQUE,
-                token_hash TEXT NOT NULL UNIQUE,
-                created_at REAL NOT NULL,
-                expires_at REAL NOT NULL
-            )
-        """)
-        db.execute("""
-            CREATE TABLE IF NOT EXISTS nimbo_messages (
-                id TEXT PRIMARY KEY,
-                inbox_id TEXT NOT NULL,
-                sender TEXT NOT NULL,
-                subject TEXT NOT NULL DEFAULT '',
-                text_body TEXT NOT NULL DEFAULT '',
-                received_at REAL NOT NULL,
-                FOREIGN KEY(inbox_id) REFERENCES nimbo_inboxes(id) ON DELETE CASCADE
-            )
-        """)
-        db.execute("CREATE INDEX IF NOT EXISTS idx_nimbo_messages_inbox ON nimbo_messages(inbox_id, received_at DESC)")
-        db.execute("PRAGMA foreign_keys = ON")
-
-
-def cleanup_nimbo():
-    """Apaga caixas expiradas e suas mensagens."""
-    now = time.time()
-    with sqlite3.connect(NIMBO_DB, timeout=10) as db:
-        db.execute("PRAGMA foreign_keys = ON")
-        db.execute("DELETE FROM nimbo_inboxes WHERE expires_at <= ?", (now,))
-
-
-def nimbo_token_hash(token):
-    import hashlib
-    return hashlib.sha256(token.encode("utf-8")).hexdigest()
-
-
-def nimbo_no_store(response):
-    response.headers["Cache-Control"] = "no-store, private"
-    response.headers["Pragma"] = "no-cache"
-    return response
-
-
-init_nimbo_db()
-
 
 def validate_media_url(value):
     value = (value or "").strip()
@@ -157,11 +99,6 @@ def cleanup_loop():
     while True:
         time.sleep(60)
         cutoff = time.time() - JOB_TTL_SECONDS
-        try:
-            cleanup_nimbo()
-        except sqlite3.Error:
-            app.logger.exception("Falha na limpeza das caixas do Nimbo.")
-
         with jobs_lock:
             expired = [
                 job_id for job_id, job in jobs.items()
@@ -218,104 +155,6 @@ def portal_assets(filename):
 @app.get("/abyssd/")
 def abyssd_index():
     return send_from_directory(ROOT / "abyssd", "index.html")
-
-@app.get("/nimbo")
-@app.get("/nimbo/")
-def nimbo_index():
-    return send_from_directory(ROOT / "nimbo", "index.html")
-
-
-@app.get("/api/nimbo/health")
-def nimbo_health():
-    return jsonify({
-        "status": "ok",
-        "service": "Nimbo",
-        "domain_configured": bool(NIMBO_DOMAIN),
-        "mail_reception": "not_configured",
-        "inbox_ttl_seconds": NIMBO_TTL_SECONDS,
-    })
-
-
-@app.post("/api/nimbo/inboxes")
-def nimbo_create_inbox():
-    if not NIMBO_DOMAIN:
-        return jsonify({"error": "O domínio do Nimbo ainda não foi configurado."}), 503
-
-    import re
-    if not re.fullmatch(r"(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", NIMBO_DOMAIN):
-        app.logger.error("NIMBO_DOMAIN possui formato inválido.")
-        return jsonify({"error": "A configuração do domínio está inválida."}), 503
-
-    now = time.time()
-    inbox_id = secrets.token_urlsafe(18)
-    access_token = secrets.token_urlsafe(32)
-    address = f"{secrets.token_hex(6)}@{NIMBO_DOMAIN}"
-    expires_at = now + NIMBO_TTL_SECONDS
-
-    try:
-        with sqlite3.connect(NIMBO_DB, timeout=10) as db:
-            db.execute(
-                "INSERT INTO nimbo_inboxes (id, address, token_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?)",
-                (inbox_id, address, nimbo_token_hash(access_token), now, expires_at),
-            )
-    except sqlite3.Error:
-        app.logger.exception("Falha ao criar caixa do Nimbo.")
-        return jsonify({"error": "Não foi possível criar a caixa agora."}), 500
-
-    response = jsonify({
-        "inbox": {
-            "address": address,
-            "access_token": access_token,
-            "expires_at": datetime.fromtimestamp(expires_at, timezone.utc).isoformat(),
-            "ttl_seconds": NIMBO_TTL_SECONDS,
-            "messages": [],
-        }
-    })
-    response.status_code = 201
-    return nimbo_no_store(response)
-
-
-@app.get("/api/nimbo/inbox")
-def nimbo_get_inbox():
-    authorization = request.headers.get("Authorization", "")
-    if not authorization.startswith("Bearer "):
-        return jsonify({"error": "Acesso à caixa não autorizado."}), 401
-    access_token = authorization[7:].strip()
-    if not access_token or len(access_token) > 128:
-        return jsonify({"error": "Caixa inválida ou expirada."}), 404
-
-    token_hash = nimbo_token_hash(access_token)
-    now = time.time()
-    with sqlite3.connect(NIMBO_DB, timeout=10) as db:
-        db.row_factory = sqlite3.Row
-        inbox = db.execute(
-            "SELECT id, address, expires_at FROM nimbo_inboxes WHERE token_hash = ? AND expires_at > ?",
-            (token_hash, now),
-        ).fetchone()
-        if inbox is None:
-            return jsonify({"error": "Caixa inválida ou expirada."}), 404
-
-        messages = db.execute(
-            "SELECT id, sender, subject, text_body, received_at FROM nimbo_messages WHERE inbox_id = ? ORDER BY received_at DESC LIMIT 50",
-            (inbox["id"],),
-        ).fetchall()
-
-    response = jsonify({
-        "inbox": {
-            "address": inbox["address"],
-            "expires_at": datetime.fromtimestamp(inbox["expires_at"], timezone.utc).isoformat(),
-            "messages": [{
-                "id": item["id"],
-                "sender": item["sender"],
-                "subject": item["subject"],
-                "text": item["text_body"],
-                "received_at": datetime.fromtimestamp(item["received_at"], timezone.utc).isoformat(),
-            } for item in messages],
-        }
-    })
-    return nimbo_no_store(response)
-
-
 
 
 @app.get("/api/health")
