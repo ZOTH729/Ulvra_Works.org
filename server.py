@@ -160,6 +160,17 @@ def portal_assets(filename):
 def abyssd_index():
     return send_from_directory(ROOT / "abyssd", "index.html")
 
+@app.get("/nimbo")
+@app.get("/nimbo/")
+def nimbo_index():
+    return send_from_directory(ROOT / "nimbo", "index.html")
+
+
+@app.get("/api/nimbo/health")
+def nimbo_health():
+    return jsonify({"status": "scaffold", "service": "Nimbo", "mail_reception": "not_configured"})
+
+
 @app.get("/api/health")
 def health():
     return jsonify({"status": "ok", "service": "Abyssd.io"})
