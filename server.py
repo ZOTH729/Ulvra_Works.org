@@ -242,7 +242,7 @@ def nimbo_create_inbox():
         return jsonify({"error": "O domínio do Nimbo ainda não foi configurado."}), 503
 
     import re
-    if not re.fullmatch(r"(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}", NIMBO_DOMAIN):
+    if not re.fullmatch(r"(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", NIMBO_DOMAIN):
         app.logger.error("NIMBO_DOMAIN possui formato inválido.")
         return jsonify({"error": "A configuração do domínio está inválida."}), 503
 
