@@ -34,20 +34,22 @@
       <section class="inbox-panel" aria-labelledby="inbox-title">
         <div class="panel-heading">
           <div><span class="section-label">SUA CAIXA DE ENTRADA</span><h2 id="inbox-title">Caixa temporária</h2></div>
-          <span class="status-pill"><i></i> Prévia da interface</span>
+          <span class="status-pill" id="inboxStatus"><i></i> Aguardando domínio</span>
         </div>
         <div class="address-box">
           <div class="address-copy"><span class="field-label">ENDEREÇO DE E-MAIL</span><strong id="emailAddress">Domínio aguardando configuração</strong></div>
-          <button class="copy-button" id="copyAddress" type="button" disabled>Copiar</button>
+          <div class="address-actions"><button class="copy-button" id="createInbox" type="button">Criar endereço</button><button class="copy-button" id="copyAddress" type="button" disabled>Copiar</button></div>
         </div>
         <div class="inbox-toolbar">
           <div class="inbox-count"><span class="inbox-icon">✉</span><div><strong>Mensagens recebidas</strong><small id="messageCount">0 mensagens</small></div></div>
           <button class="refresh-button" id="refreshInbox" type="button" disabled><span>↻</span> Atualizar</button>
         </div>
-        <div class="empty-state">
+        <p class="inbox-feedback" id="inboxFeedback" role="status" aria-live="polite"></p>
+        <div class="message-list" id="messageList"></div>
+        <div class="empty-state" id="emptyState">
           <div class="empty-icon"><span>✉</span><i></i></div>
           <strong>Sua caixa está vazia</strong>
-          <p>Quando o recebimento estiver configurado, as mensagens aparecerão aqui automaticamente.</p>
+          <p>Crie um endereço temporário. As mensagens aparecerão aqui quando o domínio e o recebimento estiverem ativos.</p>
         </div>
         <div class="setup-notice"><span class="notice-icon">i</span><p><strong>Configuração inicial</strong> — a interface está criada. O recebimento real depende da configuração de um domínio próprio, registros MX e serviço SMTP de entrada.</p></div>
       </section>
