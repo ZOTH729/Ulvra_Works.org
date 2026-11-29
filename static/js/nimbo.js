@@ -42,8 +42,8 @@
     if (!accessToken) return;
     refreshButton.disabled = true;
     try {
-      const response = await fetch(`/api/nimbo/inboxes/${encodeURIComponent(accessToken)}`, {
-        headers: { "Accept": "application/json" }, cache: "no-store"
+      const response = await fetch("/api/nimbo/inbox", {
+        headers: { "Accept": "application/json", "Authorization": `Bearer ${accessToken}` }, cache: "no-store"
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Não foi possível consultar a caixa.");
