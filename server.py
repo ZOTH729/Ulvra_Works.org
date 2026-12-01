@@ -41,7 +41,7 @@ HOST = os.environ.get("ABYSSD_HOST", "127.0.0.1")
 PORT = int(os.environ.get("ABYSSD_PORT", "9393"))
 MAX_ACTIVE_JOBS = max(1, min(int(os.environ.get("ABYSSD_MAX_JOBS", "2")), 4))
 JOB_TTL_SECONDS = int(os.environ.get("ABYSSD_JOB_TTL", "600"))
-ALLOWED_HOSTS = ("youtube.com", "youtu.be", "soundcloud.com", "tiktok.com")
+ALLOWED_HOSTS = ("youtube.com", "youtu.be", "soundcloud.com", "tiktok.com", "instagram.com")
 
 app = Flask(__name__, static_folder="static", static_url_path="/static")
 app.config.update(MAX_CONTENT_LENGTH=12 * 1024 * 1024, SECRET_KEY=SESSION_KEY_FILE.read_text(encoding="utf-8").strip(), SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=os.environ.get("ABYSSD_COOKIE_SECURE", "0") == "1", PERMANENT_SESSION_LIFETIME=7200)
@@ -68,7 +68,7 @@ def validate_media_url(value):
     if parsed.username or parsed.password:
         raise ValueError("URLs com credenciais não são aceitas.")
     if not any(host == domain or host.endswith("." + domain) for domain in ALLOWED_HOSTS):
-        raise ValueError("Fonte não suportada. Use YouTube, SoundCloud ou TikTok.")
+        raise ValueError("Fonte não suportada. Use YouTube, SoundCloud, TikTok ou Instagram.")
     return value
 
 
