@@ -29,6 +29,7 @@ AUTH_FILE = INSTANCE_ROOT / "admin_auth.json"
 SESSION_KEY_FILE = INSTANCE_ROOT / "session_secret"
 DISPLAY_IMAGE = INSTANCE_ROOT / "display-image.webp"
 SITE_BACKGROUND = INSTANCE_ROOT / "site-background.webp"
+SITE_BACKGROUND_VIDEO = INSTANCE_ROOT / "site-background-video"
 INSTANCE_ROOT.mkdir(parents=True, exist_ok=True)
 if not SESSION_KEY_FILE.exists():
     SESSION_KEY_FILE.write_text(secrets.token_urlsafe(48), encoding="utf-8")
@@ -44,7 +45,7 @@ JOB_TTL_SECONDS = int(os.environ.get("ABYSSD_JOB_TTL", "600"))
 ALLOWED_HOSTS = ("youtube.com", "youtu.be", "soundcloud.com", "tiktok.com", "instagram.com")
 
 app = Flask(__name__, static_folder="static", static_url_path="/static")
-app.config.update(MAX_CONTENT_LENGTH=12 * 1024 * 1024, SECRET_KEY=SESSION_KEY_FILE.read_text(encoding="utf-8").strip(), SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=os.environ.get("ABYSSD_COOKIE_SECURE", "0") == "1", PERMANENT_SESSION_LIFETIME=7200)
+app.config.update(MAX_CONTENT_LENGTH=220 * 1024 * 1024, SECRET_KEY=SESSION_KEY_FILE.read_text(encoding="utf-8").strip(), SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=os.environ.get("ABYSSD_COOKIE_SECURE", "0") == "1", PERMANENT_SESSION_LIFETIME=7200)
 Image.MAX_IMAGE_PIXELS = 40_000_000
 warnings.simplefilter("error", Image.DecompressionBombWarning)
 login_attempts = {}
@@ -303,7 +304,8 @@ def admin_delete_image():
 @app.get("/api/admin/background")
 @admin_required
 def admin_background_status():
-    return jsonify({"has_image": SITE_BACKGROUND.is_file()})
+    video_path = next((p for p in (SITE_BACKGROUND_VIDEO.with_suffix(".mp4"), SITE_BACKGROUND_VIDEO.with_suffix(".webm")) if p.is_file()), None)
+    return jsonify({"has_image": SITE_BACKGROUND.is_file(), "has_video": video_path is not None})
 
 
 @app.post("/api/admin/background")
@@ -326,6 +328,8 @@ def admin_upload_background():
             temp_path = INSTANCE_ROOT / ("site-background-" + secrets.token_hex(8) + ".uploading")
             image.save(temp_path, format="WEBP", quality=88, method=6)
         os.replace(temp_path, SITE_BACKGROUND)
+        SITE_BACKGROUND_VIDEO.with_suffix(".mp4").unlink(missing_ok=True)
+        SITE_BACKGROUND_VIDEO.with_suffix(".webm").unlink(missing_ok=True)
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError, Image.DecompressionBombWarning):
         return jsonify({"error": "O arquivo não é uma imagem válida ou é grande demais."}), 400
     except Exception:
@@ -334,13 +338,44 @@ def admin_upload_background():
     return jsonify({"ok": True, "message": "Imagem de fundo atualizada."})
 
 
+@app.post("/api/admin/background/video")
+@admin_required
+def admin_upload_background_video():
+    if not valid_admin_csrf():
+        return jsonify({"error": "Token de segurança inválido."}), 403
+    upload = request.files.get("video")
+    if not upload or not upload.filename:
+        return jsonify({"error": "Selecione um vídeo MP4 ou WebM."}), 400
+    suffix = Path(upload.filename).suffix.lower()
+    if suffix not in (".mp4", ".webm"):
+        return jsonify({"error": "Formato não aceito. Use MP4 ou WebM."}), 400
+    if request.content_length and request.content_length > 210 * 1024 * 1024:
+        return jsonify({"error": "O vídeo ultrapassa o limite de 200 MB."}), 413
+    target = SITE_BACKGROUND_VIDEO.with_suffix(suffix)
+    temp_path = INSTANCE_ROOT / ("site-background-video-" + secrets.token_hex(8) + ".uploading")
+    try:
+        upload.save(temp_path)
+        if not temp_path.is_file() or temp_path.stat().st_size == 0:
+            raise ValueError("O arquivo de vídeo está vazio.")
+        os.replace(temp_path, target)
+        SITE_BACKGROUND.unlink(missing_ok=True)
+        SITE_BACKGROUND_VIDEO.with_suffix(".mp4" if suffix == ".webm" else ".webm").unlink(missing_ok=True)
+    except Exception:
+        temp_path.unlink(missing_ok=True)
+        app.logger.exception("Falha ao salvar vídeo de fundo")
+        return jsonify({"error": "Não foi possível salvar o vídeo. Verifique o arquivo e tente novamente."}), 400
+    return jsonify({"ok": True, "message": "Vídeo de fundo atualizado."})
+
+
 @app.delete("/api/admin/background")
 @admin_required
 def admin_delete_background():
     if not valid_admin_csrf():
         return jsonify({"error": "Token de segurança inválido."}), 403
     SITE_BACKGROUND.unlink(missing_ok=True)
-    return jsonify({"ok": True, "message": "Imagem de fundo removida."})
+    SITE_BACKGROUND_VIDEO.with_suffix(".mp4").unlink(missing_ok=True)
+    SITE_BACKGROUND_VIDEO.with_suffix(".webm").unlink(missing_ok=True)
+    return jsonify({"ok": True, "message": "Fundo removido."})
 
 
 @app.get("/api/site-background")
@@ -348,6 +383,17 @@ def site_background():
     if not SITE_BACKGROUND.is_file():
         return "", 404
     response = send_file(SITE_BACKGROUND, mimetype="image/webp", conditional=True)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@app.get("/api/site-background-video")
+def site_background_video():
+    video_path = next((p for p in (SITE_BACKGROUND_VIDEO.with_suffix(".mp4"), SITE_BACKGROUND_VIDEO.with_suffix(".webm")) if p.is_file()), None)
+    if video_path is None:
+        return "", 404
+    mimetype = "video/mp4" if video_path.suffix == ".mp4" else "video/webm"
+    response = send_file(video_path, mimetype=mimetype, conditional=True)
     response.headers["Cache-Control"] = "no-store"
     return response
 
