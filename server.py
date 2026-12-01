@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import secrets
 import shutil
+import subprocess
 import threading
 import time
 import json
@@ -345,26 +346,67 @@ def admin_upload_background_video():
         return jsonify({"error": "Token de segurança inválido."}), 403
     upload = request.files.get("video")
     if not upload or not upload.filename:
-        return jsonify({"error": "Selecione um vídeo MP4 ou WebM."}), 400
+        return jsonify({"error": "Selecione um vídeo MP4, WebM ou MKV."}), 400
     suffix = Path(upload.filename).suffix.lower()
-    if suffix not in (".mp4", ".webm"):
-        return jsonify({"error": "Formato não aceito. Use MP4 ou WebM."}), 400
+    if suffix not in (".mp4", ".webm", ".mkv"):
+        return jsonify({"error": "Formato não aceito. Use MP4, WebM ou MKV."}), 400
     if request.content_length and request.content_length > 210 * 1024 * 1024:
         return jsonify({"error": "O vídeo ultrapassa o limite de 200 MB."}), 413
-    target = SITE_BACKGROUND_VIDEO.with_suffix(suffix)
-    temp_path = INSTANCE_ROOT / ("site-background-video-" + secrets.token_hex(8) + ".uploading")
+
+    token = secrets.token_hex(8)
+    temp_path = INSTANCE_ROOT / ("site-background-video-" + token + ".uploading")
+    converted_path = INSTANCE_ROOT / ("site-background-video-" + token + "-converted.mp4")
+    target = SITE_BACKGROUND_VIDEO.with_suffix(".mp4" if suffix == ".mkv" else suffix)
     try:
         upload.save(temp_path)
         if not temp_path.is_file() or temp_path.stat().st_size == 0:
             raise ValueError("O arquivo de vídeo está vazio.")
-        os.replace(temp_path, target)
+
+        if suffix == ".mkv":
+            ffmpeg = shutil.which("ffmpeg")
+            if not ffmpeg:
+                temp_path.unlink(missing_ok=True)
+                return jsonify({"error": "Para usar MKV, o servidor precisa ter o FFmpeg instalado. Instale o pacote ffmpeg e tente novamente."}), 503
+            try:
+                subprocess.run(
+                    [
+                        ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
+                        "-i", str(temp_path), "-map", "0:v:0", "-an", "-sn", "-dn",
+                        "-c:v", "libx264", "-preset", "veryfast", "-crf", "28",
+                        "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2",
+                        "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+                        str(converted_path),
+                    ],
+                    check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                    timeout=600,
+                )
+            except subprocess.TimeoutExpired:
+                raise ValueError("A conversão do MKV demorou demais. Tente um vídeo menor.")
+            except subprocess.CalledProcessError as error:
+                detail = error.stderr.decode("utf-8", errors="replace")[-500:]
+                app.logger.warning("FFmpeg não conseguiu converter o MKV: %s", detail)
+                raise ValueError("Não foi possível converter esse MKV. Verifique se o arquivo contém vídeo válido.")
+            if not converted_path.is_file() or converted_path.stat().st_size == 0:
+                raise ValueError("A conversão do MKV não gerou um vídeo válido.")
+            os.replace(converted_path, target)
+        else:
+            os.replace(temp_path, target)
+
         SITE_BACKGROUND.unlink(missing_ok=True)
-        SITE_BACKGROUND_VIDEO.with_suffix(".mp4" if suffix == ".webm" else ".webm").unlink(missing_ok=True)
+        SITE_BACKGROUND_VIDEO.with_suffix(".mp4" if target.suffix == ".webm" else ".webm").unlink(missing_ok=True)
+    except ValueError as error:
+        temp_path.unlink(missing_ok=True)
+        converted_path.unlink(missing_ok=True)
+        return jsonify({"error": str(error)}), 400
     except Exception:
         temp_path.unlink(missing_ok=True)
+        converted_path.unlink(missing_ok=True)
         app.logger.exception("Falha ao salvar vídeo de fundo")
         return jsonify({"error": "Não foi possível salvar o vídeo. Verifique o arquivo e tente novamente."}), 400
-    return jsonify({"ok": True, "message": "Vídeo de fundo atualizado."})
+    finally:
+        temp_path.unlink(missing_ok=True)
+        converted_path.unlink(missing_ok=True)
+    return jsonify({"ok": True, "message": "Vídeo de fundo atualizado. O MKV, quando enviado, foi convertido para MP4 compatível com navegadores."})
 
 
 @app.delete("/api/admin/background")
