@@ -7,16 +7,33 @@ import secrets
 import shutil
 import threading
 import time
+import json
+import hmac
+import hashlib
+from functools import wraps
+
+from PIL import Image, ImageOps, UnidentifiedImageError
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from flask import Flask, jsonify, request, send_file, send_from_directory
+from flask import Flask, jsonify, request, send_file, send_from_directory, session
 from abyssd import download_media, inspect_media, search_media
 
 ROOT = Path(__file__).resolve().parent
 TEMP_ROOT = ROOT / "downloads" / "temp"
+INSTANCE_ROOT = ROOT / "instance"
+AUTH_FILE = INSTANCE_ROOT / "admin_auth.json"
+SESSION_KEY_FILE = INSTANCE_ROOT / "session_secret"
+DISPLAY_IMAGE = INSTANCE_ROOT / "display-image.webp"
+INSTANCE_ROOT.mkdir(parents=True, exist_ok=True)
+if not SESSION_KEY_FILE.exists():
+    SESSION_KEY_FILE.write_text(secrets.token_urlsafe(48), encoding="utf-8")
+    try:
+        SESSION_KEY_FILE.chmod(0o600)
+    except OSError:
+        pass
 TEMP_ROOT.mkdir(parents=True, exist_ok=True)
 HOST = os.environ.get("ABYSSD_HOST", "127.0.0.1")
 PORT = int(os.environ.get("ABYSSD_PORT", "9393"))
@@ -25,7 +42,9 @@ JOB_TTL_SECONDS = int(os.environ.get("ABYSSD_JOB_TTL", "600"))
 ALLOWED_HOSTS = ("youtube.com", "youtu.be", "soundcloud.com", "tiktok.com")
 
 app = Flask(__name__, static_folder="static", static_url_path="/static")
-app.config["MAX_CONTENT_LENGTH"] = 8_000
+app.config.update(MAX_CONTENT_LENGTH=12 * 1024 * 1024, SECRET_KEY=SESSION_KEY_FILE.read_text(encoding="utf-8").strip(), SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=os.environ.get("ABYSSD_COOKIE_SECURE", "0") == "1", PERMANENT_SESSION_LIFETIME=7200)
+Image.MAX_IMAGE_PIXELS = 40_000_000
+login_attempts = {}
 executor = ThreadPoolExecutor(max_workers=MAX_ACTIVE_JOBS)
 jobs = {}
 jobs_lock = threading.RLock()
@@ -156,6 +175,135 @@ def portal_assets(filename):
 @app.get("/abyssd/")
 def abyssd_index():
     return send_from_directory(ROOT / "abyssd", "index.html")
+
+
+
+def load_admin_auth():
+    try:
+        return json.loads(AUTH_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def admin_required(function):
+    @wraps(function)
+    def wrapped(*args, **kwargs):
+        if not session.get("abyssd_admin"):
+            return jsonify({"error": "Acesso administrativo necessário."}), 401
+        return function(*args, **kwargs)
+    return wrapped
+
+
+def valid_admin_csrf():
+    supplied = request.headers.get("X-CSRF-Token", "")
+    expected = session.get("admin_csrf", "")
+    return bool(supplied and expected and hmac.compare_digest(supplied, expected))
+
+
+@app.get("/abyssd/admin")
+def abyssd_admin_page():
+    return send_from_directory(ROOT / "abyssd", "admin.html")
+
+
+@app.get("/api/admin/status")
+def admin_status():
+    if not session.get("admin_csrf"):
+        session["admin_csrf"] = secrets.token_urlsafe(32)
+    return jsonify({"authenticated": bool(session.get("abyssd_admin")), "configured": bool(load_admin_auth()), "csrf": session["admin_csrf"]})
+
+
+@app.post("/api/admin/login")
+def admin_login():
+    if not valid_admin_csrf():
+        return jsonify({"error": "Sessão inválida. Atualize a página e tente novamente."}), 403
+    ip = request.remote_addr or "unknown"
+    now = time.time()
+    attempts = [stamp for stamp in login_attempts.get(ip, []) if now - stamp < 900]
+    if len(attempts) >= 5:
+        return jsonify({"error": "Muitas tentativas. Aguarde 15 minutos."}), 429
+    data = request.get_json(silent=True) or {}
+    password = data.get("password", "")
+    auth = load_admin_auth()
+    if not auth or not isinstance(password, str):
+        attempts.append(now)
+        login_attempts[ip] = attempts
+        return jsonify({"error": "Credenciais inválidas ou administrador não configurado."}), 401
+    try:
+        candidate = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), bytes.fromhex(auth["salt"]), int(auth["iterations"])).hex()
+        valid = hmac.compare_digest(candidate, auth["password_hash"])
+    except (KeyError, TypeError, ValueError):
+        valid = False
+    if not valid:
+        attempts.append(now)
+        login_attempts[ip] = attempts
+        return jsonify({"error": "Senha incorreta."}), 401
+    login_attempts.pop(ip, None)
+    session.clear()
+    session.permanent = True
+    session["abyssd_admin"] = True
+    session["admin_csrf"] = secrets.token_urlsafe(32)
+    return jsonify({"ok": True, "csrf": session["admin_csrf"]})
+
+
+@app.post("/api/admin/logout")
+@admin_required
+def admin_logout():
+    if not valid_admin_csrf():
+        return jsonify({"error": "Token de segurança inválido."}), 403
+    session.clear()
+    return jsonify({"ok": True})
+
+
+@app.get("/api/admin/image")
+@admin_required
+def admin_image_status():
+    return jsonify({"has_image": DISPLAY_IMAGE.is_file()})
+
+
+@app.post("/api/admin/image")
+@admin_required
+def admin_upload_image():
+    if not valid_admin_csrf():
+        return jsonify({"error": "Token de segurança inválido."}), 403
+    upload = request.files.get("image")
+    if not upload or not upload.filename:
+        return jsonify({"error": "Selecione um arquivo de imagem."}), 400
+    try:
+        upload.stream.seek(0)
+        with Image.open(upload.stream) as check:
+            check.verify()
+        upload.stream.seek(0)
+        with Image.open(upload.stream) as source:
+            image = ImageOps.exif_transpose(source)
+            has_alpha = "A" in image.getbands() or "transparency" in image.info
+            image = image.convert("RGBA" if has_alpha else "RGB")
+            temp_path = INSTANCE_ROOT / "display-image.uploading"
+            image.save(temp_path, format="WEBP", quality=90, method=6)
+        os.replace(temp_path, DISPLAY_IMAGE)
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError, Image.DecompressionBombWarning):
+        return jsonify({"error": "O arquivo não é uma imagem válida ou é grande demais."}), 400
+    except Exception:
+        app.logger.exception("Falha ao processar imagem administrativa")
+        return jsonify({"error": "Não foi possível processar essa imagem."}), 400
+    return jsonify({"ok": True, "message": "Imagem atualizada."})
+
+
+@app.delete("/api/admin/image")
+@admin_required
+def admin_delete_image():
+    if not valid_admin_csrf():
+        return jsonify({"error": "Token de segurança inválido."}), 403
+    DISPLAY_IMAGE.unlink(missing_ok=True)
+    return jsonify({"ok": True, "message": "Imagem removida."})
+
+
+@app.get("/api/hero-image")
+def hero_image():
+    if not DISPLAY_IMAGE.is_file():
+        return "", 404
+    response = send_file(DISPLAY_IMAGE, mimetype="image/webp", conditional=True)
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @app.get("/api/health")
