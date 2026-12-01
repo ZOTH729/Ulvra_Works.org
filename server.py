@@ -168,8 +168,11 @@ def api_search():
     query = (request.args.get("q") or "").strip()
     if len(query) < 2 or len(query) > 160:
         return jsonify({"error": "A pesquisa deve ter entre 2 e 160 caracteres."}), 400
+    platform = (request.args.get("platform") or "all").strip().lower()
+    if platform not in ("all", "youtube", "soundcloud"):
+        return jsonify({"error": "Plataforma de pesquisa inválida."}), 400
     try:
-        return jsonify({"results": search_media(query)})
+        return jsonify({"results": search_media(query, platform=platform)})
     except Exception:
         app.logger.exception("Falha na pesquisa")
         return jsonify({"error": "Não foi possível pesquisar agora. Tente novamente."}), 502
