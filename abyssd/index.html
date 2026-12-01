@@ -97,12 +97,28 @@
 <script>
   const shell = document.querySelector(".app-shell");
   const backgroundVideo = document.getElementById("siteBackgroundVideo");
+  const startBackgroundVideo = async () => {
+    if (!backgroundVideo || !backgroundVideo.src) return;
+    backgroundVideo.muted = true;
+    backgroundVideo.defaultMuted = true;
+    try {
+      await backgroundVideo.play();
+    } catch (_) {
+      // Alguns navegadores móveis suspendem autoplay temporariamente.
+    }
+  };
+
   fetch("/api/site-background-video", {method: "HEAD", cache: "no-store"})
-    .then((response) => {
+    .then(async (response) => {
       if (!response.ok) throw new Error("Sem vídeo de fundo");
-      backgroundVideo.src = "/api/site-background-video";
+      backgroundVideo.muted = true;
+      backgroundVideo.defaultMuted = true;
+      backgroundVideo.playsInline = true;
       backgroundVideo.hidden = false;
+      backgroundVideo.src = "/api/site-background-video";
       shell?.classList.add("has-site-background", "has-site-background-video");
+      backgroundVideo.load();
+      await startBackgroundVideo();
     })
     .catch(() => {
       fetch("/api/site-background", {method: "HEAD", cache: "no-store"})
@@ -111,6 +127,15 @@
         })
         .catch(() => {});
     });
+
+  // Retoma o vídeo quando o navegador móvel suspende a aba em segundo plano.
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) startBackgroundVideo();
+  });
+  window.addEventListener("pageshow", startBackgroundVideo);
+  backgroundVideo?.addEventListener("pause", () => {
+    if (!document.hidden) startBackgroundVideo();
+  });
 </script>
 
 <script>
