@@ -305,6 +305,13 @@
     display: none !important;
   }
 }
+
+@media (pointer: coarse) {
+  .abyssd-3d-scene,
+  .site-background-video {
+    display: none !important;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .abyssd-3d-scene { opacity: .16; }
 }
