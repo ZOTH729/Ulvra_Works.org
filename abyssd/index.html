@@ -21,9 +21,12 @@
       <canvas class="abyssd-3d-scene" id="abyssd3d" aria-hidden="true"></canvas>
       <div class="welcome-left">
         <div class="welcome-copy-block">
-          <div class="eyebrow"><span class="eyebrow-line"></span>BUSCA E DOWNLOAD DE MÍDIA</div>
-          <h1>Encontre sua mídia.<br><span>Sem complicação.</span></h1>
-          <p>Pesquise pelo título ou cole um link para analisar e baixar.</p>
+          <div class="hero-image-frame" aria-label="Imagem de apresentação">
+            <img id="heroImage" src="/api/hero-image" alt="" hidden>
+          </div>
+          <div class="eyebrow"><span class="eyebrow-line"></span>MEDIA SEARCH &amp; DOWNLOAD</div>
+          <h1>Abyssd.io</h1>
+          <p>Find media across platforms.</p>
         </div>
         <div class="search-box">
         <label class="search-platform-field" for="searchPlatform">Pesquisar em<select id="searchPlatform"><option value="all">Todas as plataformas</option><option value="youtube">YouTube</option><option value="soundcloud">SoundCloud</option><option value="tiktok">TikTok</option></select></label>
@@ -33,9 +36,6 @@
           <button class="search-submit" type="submit">Pesquisar <span>→</span></button>
         </form>
         <div class="url-row"><span class="url-hint">LINK DIRETO</span><input id="urlInput" type="url" placeholder="Cole um link do YouTube, SoundCloud ou TikTok"><button class="url-submit" id="inspectButton" type="button">Analisar link</button></div>
-        </div>
-        <div class="hero-image-frame" aria-label="Imagem de apresentação">
-          <img id="heroImage" src="/api/hero-image" alt="" hidden>
         </div>
       </div>
     </section>
