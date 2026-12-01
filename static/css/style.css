@@ -299,11 +299,10 @@
 }
 @media (max-width: 760px) {
   .abyssd-3d-scene {
-    top: 0;
-    right: -24%;
-    width: 88%;
-    height: 65%;
-    opacity: .28;
+    display: none !important;
+  }
+  .site-background-video {
+    display: none !important;
   }
 }
 @media (prefers-reduced-motion: reduce) {
