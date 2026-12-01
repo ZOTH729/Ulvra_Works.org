@@ -10,6 +10,7 @@ import time
 import json
 import hmac
 import hashlib
+import warnings
 from functools import wraps
 
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -44,6 +45,7 @@ ALLOWED_HOSTS = ("youtube.com", "youtu.be", "soundcloud.com", "tiktok.com")
 app = Flask(__name__, static_folder="static", static_url_path="/static")
 app.config.update(MAX_CONTENT_LENGTH=12 * 1024 * 1024, SECRET_KEY=SESSION_KEY_FILE.read_text(encoding="utf-8").strip(), SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=os.environ.get("ABYSSD_COOKIE_SECURE", "0") == "1", PERMANENT_SESSION_LIFETIME=7200)
 Image.MAX_IMAGE_PIXELS = 40_000_000
+warnings.simplefilter("error", Image.DecompressionBombWarning)
 login_attempts = {}
 executor = ThreadPoolExecutor(max_workers=MAX_ACTIVE_JOBS)
 jobs = {}
@@ -277,7 +279,7 @@ def admin_upload_image():
             image = ImageOps.exif_transpose(source)
             has_alpha = "A" in image.getbands() or "transparency" in image.info
             image = image.convert("RGBA" if has_alpha else "RGB")
-            temp_path = INSTANCE_ROOT / "display-image.uploading"
+            temp_path = INSTANCE_ROOT / ("display-image-" + secrets.token_hex(8) + ".uploading")
             image.save(temp_path, format="WEBP", quality=90, method=6)
         os.replace(temp_path, DISPLAY_IMAGE)
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError, Image.DecompressionBombWarning):
