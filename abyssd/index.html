@@ -10,6 +10,7 @@
 </head>
 <body>
 <div class="app-shell">
+  <video class="site-background-video" id="siteBackgroundVideo" autoplay muted loop playsinline aria-hidden="true" hidden></video>
   <main class="main-content" id="home">
     <header class="topbar">
       <a class="brand" href="/"><span class="brand-mark">a</span><span>abyssd<span class="brand-dot">.</span>io</span></a>
@@ -82,11 +83,22 @@
 </script>
 
 <script>
-  fetch("/api/site-background", {method: "HEAD", cache: "no-store"})
+  const shell = document.querySelector(".app-shell");
+  const backgroundVideo = document.getElementById("siteBackgroundVideo");
+  fetch("/api/site-background-video", {method: "HEAD", cache: "no-store"})
     .then((response) => {
-      if (response.ok) document.querySelector(".app-shell")?.classList.add("has-site-background");
+      if (!response.ok) throw new Error("Sem vídeo de fundo");
+      backgroundVideo.src = "/api/site-background-video";
+      backgroundVideo.hidden = false;
+      shell?.classList.add("has-site-background", "has-site-background-video");
     })
-    .catch(() => {});
+    .catch(() => {
+      fetch("/api/site-background", {method: "HEAD", cache: "no-store"})
+        .then((response) => {
+          if (response.ok) shell?.classList.add("has-site-background");
+        })
+        .catch(() => {});
+    });
 </script>
 </body>
 </html>
