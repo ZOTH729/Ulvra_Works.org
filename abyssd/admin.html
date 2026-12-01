@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101112">
+  <title>Administração | Abyssd.io</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <main class="admin-page">
+    <header class="admin-header">
+      <a class="brand" href="/abyssd"><span class="brand-mark">a</span><span>abyssd<span class="brand-dot">.</span>io</span></a>
+      <span class="topbar-caption">ÁREA ADMINISTRATIVA</span>
+    </header>
+
+    <section class="admin-panel" id="loginPanel">
+      <h1>Administração</h1>
+      <p id="setupNotice">Entre com sua senha administrativa.</p>
+      <form class="admin-form" id="loginForm">
+        <label for="adminPassword">Senha administrativa</label>
+        <input id="adminPassword" type="password" autocomplete="current-password" required>
+        <button class="admin-button" type="submit">Entrar</button>
+      </form>
+      <p class="admin-message" id="loginMessage" role="status"></p>
+    </section>
+
+    <section class="admin-panel" id="imagePanel" hidden>
+      <h2>Imagem da página inicial</h2>
+      <p>Envie uma imagem para o espaço ao lado da pesquisa. O sistema identifica o formato pelo conteúdo do arquivo, não pelo nome ou extensão. A imagem é convertida para WebP e armazenada fora do repositório.</p>
+      <form class="admin-form" id="imageForm">
+        <label for="imageFile">Selecionar imagem</label>
+        <input id="imageFile" type="file" accept="image/*" required>
+        <button class="admin-button" type="submit">Enviar imagem</button>
+      </form>
+      <p class="admin-message" id="imageMessage" role="status"></p>
+      <img class="admin-preview" id="adminPreview" src="/api/hero-image" alt="Prévia da imagem atual" hidden>
+      <div class="admin-actions">
+        <button class="admin-button secondary" id="removeImage" type="button">Remover imagem</button>
+        <button class="admin-button secondary" id="logoutButton" type="button">Sair</button>
+      </div>
+    </section>
+  </main>
+<script>
+(() => {
+  const $ = (selector) => document.querySelector(selector);
+  let csrf = "";
+  async function request(path, options = {}) {
+    const response = await fetch(path, options);
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Não foi possível concluir a operação.");
+    return data;
+  }
+  function showAdmin(authenticated) {
+    $("#loginPanel").hidden = authenticated;
+    $("#imagePanel").hidden = !authenticated;
+    if (authenticated) refreshPreview();
+  }
+  async function refreshPreview() {
+    try {
+      const status = await request("/api/admin/image");
+      $("#adminPreview").hidden = !status.has_image;
+      if (status.has_image) $("#adminPreview").src = "/api/hero-image?refresh=" + Date.now();
+    } catch (_) {
+      $("#adminPreview").hidden = true;
+    }
+  }
+  async function init() {
+    try {
+      const status = await request("/api/admin/status");
+      csrf = status.csrf;
+      if (!status.configured) {
+        $("#setupNotice").textContent = "Administrador ainda não configurado. Execute os scripts de geração e configuração de senha no servidor.";
+        $("#loginForm").hidden = true;
+      }
+      showAdmin(status.authenticated);
+    } catch (error) {
+      $("#loginMessage").textContent = error.message;
+    }
+  }
+  $("#loginForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    $("#loginMessage").textContent = "Verificando...";
+    try {
+      const data = await request("/api/admin/login", {
+        method: "POST",
+        headers: {"Content-Type": "application/json", "X-CSRF-Token": csrf},
+        body: JSON.stringify({password: $("#adminPassword").value})
+      });
+      csrf = data.csrf;
+      $("#adminPassword").value = "";
+      $("#loginMessage").textContent = "";
+      showAdmin(true);
+    } catch (error) {
+      $("#loginMessage").textContent = error.message;
+    }
+  });
+  $("#imageForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const file = $("#imageFile").files[0];
+    if (!file) return;
+    const form = new FormData();
+    form.append("image", file);
+    $("#imageMessage").textContent = "Enviando e validando imagem...";
+    try {
+      await request("/api/admin/image", {
+        method: "POST",
+        headers: {"X-CSRF-Token": csrf},
+        body: form
+      });
+      $("#imageMessage").textContent = "Imagem atualizada.";
+      $("#imageFile").value = "";
+      await refreshPreview();
+    } catch (error) {
+      $("#imageMessage").textContent = error.message;
+    }
+  });
+  $("#removeImage").addEventListener("click", async () => {
+    if (!confirm("Remover a imagem da página inicial?")) return;
+    try {
+      await request("/api/admin/image", {method:"DELETE", headers:{"X-CSRF-Token":csrf}});
+      $("#imageMessage").textContent = "Imagem removida.";
+      await refreshPreview();
+    } catch (error) {
+      $("#imageMessage").textContent = error.message;
+    }
+  });
+  $("#logoutButton").addEventListener("click", async () => {
+    try {
+      await request("/api/admin/logout", {method:"POST", headers:{"X-CSRF-Token":csrf}});
+      window.location.reload();
+    } catch (error) {
+      $("#imageMessage").textContent = error.message;
+    }
+  });
+  init();
+})();
+</script>
+</body>
+</html>
