@@ -589,6 +589,7 @@ def search_media(query: str, limit: int = 12, platform: str = "all") -> list[dic
     selected = sources.items() if platform == "all" else [(platform, sources[platform])]
     results = []
     errors = []
+    per_source_limit = max(1, min(limit, 20) // len(selected))
 
     for _key, (search_prefix, source_name) in selected:
         opts = {
@@ -599,7 +600,7 @@ def search_media(query: str, limit: int = 12, platform: str = "all") -> list[dic
         try:
             with YoutubeDL(opts) as ydl:
                 data = ydl.extract_info(
-                    f"{search_prefix}{max(1, min(limit, 20))}:{query}",
+                    f"{search_prefix}{per_source_limit}:{query}",
                     download=False,
                 )
         except Exception as exc:
