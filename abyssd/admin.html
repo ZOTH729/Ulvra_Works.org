@@ -58,6 +58,19 @@
       <video class="admin-preview" id="backgroundVideoPreview" controls muted loop playsinline hidden></video>
       <div class="admin-actions">
         <button class="admin-button secondary" id="removeBackground" type="button">Remover fundo</button>
+      </div>
+      <hr class="admin-divider">
+      <h2>Música de entrada</h2>
+      <p>Envie um arquivo de áudio ou vídeo. O FFmpeg extrai a faixa de áudio e converte para MP3. Aceita formatos reconhecidos pelo FFmpeg, desde que contenham áudio. Limite: 200 MB.</p>
+      <form class="admin-form" id="backgroundMusicForm">
+        <label for="backgroundMusicFile">Selecionar música ou vídeo</label>
+        <input id="backgroundMusicFile" type="file" accept="audio/*,video/*,.mkv,.avi,.mov,.flv,.wmv,.mpeg,.mpg,.3gp,.m4v" required>
+        <button class="admin-button" type="submit">Salvar música de entrada</button>
+      </form>
+      <p class="admin-message" id="backgroundMusicMessage" role="status"></p>
+      <audio class="admin-audio-preview" id="backgroundMusicPreview" controls preload="none" hidden></audio>
+      <div class="admin-actions">
+        <button class="admin-button secondary" id="removeBackgroundMusic" type="button">Remover música</button>
         <button class="admin-button secondary" id="logoutButton" type="button">Sair</button>
       </div>
     </section>
@@ -95,9 +108,12 @@
       const status = await request("/api/admin/background");
       $("#backgroundPreview").hidden = !status.has_image;
       $("#backgroundVideoPreview").hidden = !status.has_video;
+      $("#backgroundMusicPreview").hidden = !status.has_music;
       if (status.has_image) $("#backgroundPreview").src = "/api/site-background?refresh=" + Date.now();
       if (status.has_video) $("#backgroundVideoPreview").src = "/api/site-background-video?refresh=" + Date.now();
       else $("#backgroundVideoPreview").removeAttribute("src");
+      if (status.has_music) $("#backgroundMusicPreview").src = "/api/site-background-music?refresh=" + Date.now();
+      else { $("#backgroundMusicPreview").pause(); $("#backgroundMusicPreview").removeAttribute("src"); }
     } catch (_) {
       $("#backgroundPreview").hidden = true;
     }
@@ -214,6 +230,40 @@
       await refreshPreview();
     } catch (error) {
       $("#imageMessage").textContent = error.message;
+    }
+  });
+  $("#backgroundMusicForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const file = $("#backgroundMusicFile").files[0];
+    if (!file) return;
+    if (file.size > 200 * 1024 * 1024) {
+      $("#backgroundMusicMessage").textContent = "O arquivo ultrapassa o limite de 200 MB.";
+      return;
+    }
+    const form = new FormData();
+    form.append("music", file);
+    $("#backgroundMusicMessage").textContent = "Enviando e extraindo o áudio...";
+    try {
+      await request("/api/admin/background/music", {
+        method: "POST",
+        headers: {"X-CSRF-Token": csrf},
+        body: form
+      });
+      $("#backgroundMusicMessage").textContent = "Música de entrada atualizada.";
+      $("#backgroundMusicFile").value = "";
+      await refreshBackgroundPreview();
+    } catch (error) {
+      $("#backgroundMusicMessage").textContent = error.message;
+    }
+  });
+  $("#removeBackgroundMusic").addEventListener("click", async () => {
+    if (!confirm("Remover a música de entrada do site?")) return;
+    try {
+      await request("/api/admin/background/music", {method:"DELETE", headers:{"X-CSRF-Token":csrf}});
+      $("#backgroundMusicMessage").textContent = "Música removida.";
+      await refreshBackgroundPreview();
+    } catch (error) {
+      $("#backgroundMusicMessage").textContent = error.message;
     }
   });
   $("#logoutButton").addEventListener("click", async () => {
