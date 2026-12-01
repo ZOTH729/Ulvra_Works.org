@@ -549,3 +549,24 @@ h1 {
   }
   .hero-image-frame img { max-height: 125px; }
 }
+
+
+/* Exibir a imagem administrável inteira, sem recorte */
+.hero-image-frame {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  background: var(--surface);
+}
+.hero-image-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: left center;
+}
+@media (max-width: 760px) {
+  .hero-image-frame img {
+    object-fit: contain;
+    object-position: center;
+  }
+}
