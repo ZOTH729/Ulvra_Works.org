@@ -573,6 +573,7 @@ h1 {
 
 /* Fundo administrável: imagem cobre a tela com camada de contraste */
 .app-shell.has-site-background::before {
+  display: block !important;
   inset: 0;
   background:
     linear-gradient(rgba(12, 13, 13, .78), rgba(12, 13, 13, .84)),
