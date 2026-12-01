@@ -68,7 +68,7 @@ function mediaCard(media) {
   const title = document.createElement("h3");
   title.textContent = media.title || "Sem título";
   const channel = document.createElement("p");
-  channel.textContent = media.uploader || "Canal desconhecido";
+  channel.textContent = [media.uploader || "Canal desconhecido", media.platform === "soundcloud" ? "SoundCloud" : "YouTube"].join(" · ");
   const actions = document.createElement("div");
   actions.className = "media-card-actions";
   const preview = document.createElement("button");
@@ -84,14 +84,22 @@ function mediaCard(media) {
   return card;
 }
 async function search(query) {
+  const platform = $("#searchPlatform").value;
+  if (platform === "tiktok") {
+    const target = "https://www.tiktok.com/search?q=" + encodeURIComponent(query);
+    window.open(target, "_blank", "noopener,noreferrer");
+    toast("A pesquisa do TikTok foi aberta em outra aba.");
+    return;
+  }
   $("#resultsSection").hidden = false;
   $("#resultsGrid").replaceChildren();
   $("#resultsTitle").textContent = "Pesquisando...";
   $("#resultCount").textContent = "";
   try {
-    const data = await api("/api/search?q=" + encodeURIComponent(query));
+    const data = await api("/api/search?q=" + encodeURIComponent(query) + "&platform=" + encodeURIComponent(platform));
     $("#resultsTitle").textContent = "Resultados";
     $("#resultCount").textContent = data.results.length + " encontrados";
+    $("#resultsTitle").textContent = platform === "all" ? "YouTube e SoundCloud" : (platform === "youtube" ? "YouTube" : "SoundCloud");
     if (!data.results.length) {
       $("#resultsGrid").append(emptyState("Nenhum resultado encontrado", "Tente outro termo de pesquisa."));
       return;
