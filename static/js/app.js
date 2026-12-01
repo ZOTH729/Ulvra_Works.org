@@ -68,7 +68,8 @@ function mediaCard(media) {
   const title = document.createElement("h3");
   title.textContent = media.title || "Sem título";
   const channel = document.createElement("p");
-  const platformNames = { youtube: "YouTube", soundcloud: "SoundCloud", tiktok: "TikTok", instagram: "Instagram" };\n  channel.textContent = [media.uploader || "Canal desconhecido", platformNames[media.platform] || "Mídia"].join(" · ");
+  const platformNames = { youtube: "YouTube", soundcloud: "SoundCloud", tiktok: "TikTok", instagram: "Instagram" };
+  channel.textContent = [media.uploader || "Canal desconhecido", platformNames[media.platform] || "Mídia"].join(" · ");
   const actions = document.createElement("div");
   actions.className = "media-card-actions";
   const preview = document.createElement("button");
