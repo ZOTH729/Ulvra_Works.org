@@ -80,5 +80,13 @@
   heroImage.addEventListener("load", () => { heroImage.hidden = false; });
   heroImage.addEventListener("error", () => { heroImage.hidden = true; });
 </script>
+
+<script>
+  fetch("/api/site-background", {method: "HEAD", cache: "no-store"})
+    .then((response) => {
+      if (response.ok) document.querySelector(".app-shell")?.classList.add("has-site-background");
+    })
+    .catch(() => {});
+</script>
 </body>
 </html>
