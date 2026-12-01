@@ -124,6 +124,7 @@
   const toggle = document.getElementById("musicToggle");
   const closeGate = () => {
     gate.hidden = true;
+    document.querySelector(".app-shell")?.removeAttribute("inert");
     document.body.classList.remove("music-gate-open");
     toggle.hidden = false;
   };
@@ -136,6 +137,7 @@
       if (!response.ok) return;
       audio.src = "/api/site-background-music";
       gate.hidden = false;
+      document.querySelector(".app-shell")?.setAttribute("inert", "");
       document.body.classList.add("music-gate-open");
       playButton.focus();
     })
