@@ -37,6 +37,21 @@
       <img class="admin-preview" id="adminPreview" src="/api/hero-image" alt="Prévia da imagem atual" hidden>
       <div class="admin-actions">
         <button class="admin-button secondary" id="removeImage" type="button">Remover imagem</button>
+      </div>
+    </section>
+
+    <section class="admin-panel" id="backgroundPanel" hidden>
+      <h2>Imagem de fundo do site</h2>
+      <p>Envie uma imagem para usar como fundo em toda a página. O sistema aceita imagens de diferentes dimensões, converte para WebP e adapta a exibição ao tamanho da tela, sem exigir edição manual.</p>
+      <form class="admin-form" id="backgroundForm">
+        <label for="backgroundFile">Selecionar imagem de fundo</label>
+        <input id="backgroundFile" type="file" required>
+        <button class="admin-button" type="submit">Aplicar como fundo</button>
+      </form>
+      <p class="admin-message" id="backgroundMessage" role="status"></p>
+      <img class="admin-preview" id="backgroundPreview" src="/api/site-background" alt="Prévia da imagem de fundo atual" hidden>
+      <div class="admin-actions">
+        <button class="admin-button secondary" id="removeBackground" type="button">Remover fundo</button>
         <button class="admin-button secondary" id="logoutButton" type="button">Sair</button>
       </div>
     </section>
@@ -54,7 +69,11 @@
   function showAdmin(authenticated) {
     $("#loginPanel").hidden = authenticated;
     $("#imagePanel").hidden = !authenticated;
-    if (authenticated) refreshPreview();
+    $("#backgroundPanel").hidden = !authenticated;
+    if (authenticated) {
+      refreshPreview();
+      refreshBackgroundPreview();
+    }
   }
   async function refreshPreview() {
     try {
@@ -63,6 +82,15 @@
       if (status.has_image) $("#adminPreview").src = "/api/hero-image?refresh=" + Date.now();
     } catch (_) {
       $("#adminPreview").hidden = true;
+    }
+  }
+  async function refreshBackgroundPreview() {
+    try {
+      const status = await request("/api/admin/background");
+      $("#backgroundPreview").hidden = !status.has_image;
+      if (status.has_image) $("#backgroundPreview").src = "/api/site-background?refresh=" + Date.now();
+    } catch (_) {
+      $("#backgroundPreview").hidden = true;
     }
   }
   async function init() {
@@ -113,6 +141,36 @@
       await refreshPreview();
     } catch (error) {
       $("#imageMessage").textContent = error.message;
+    }
+  });
+  $("#backgroundForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const file = $("#backgroundFile").files[0];
+    if (!file) return;
+    const form = new FormData();
+    form.append("image", file);
+    $("#backgroundMessage").textContent = "Enviando e adaptando imagem...";
+    try {
+      await request("/api/admin/background", {
+        method: "POST",
+        headers: {"X-CSRF-Token": csrf},
+        body: form
+      });
+      $("#backgroundMessage").textContent = "Fundo do site atualizado.";
+      $("#backgroundFile").value = "";
+      await refreshBackgroundPreview();
+    } catch (error) {
+      $("#backgroundMessage").textContent = error.message;
+    }
+  });
+  $("#removeBackground").addEventListener("click", async () => {
+    if (!confirm("Remover a imagem de fundo do site?")) return;
+    try {
+      await request("/api/admin/background", {method:"DELETE", headers:{"X-CSRF-Token":csrf}});
+      $("#backgroundMessage").textContent = "Imagem de fundo removida.";
+      await refreshBackgroundPreview();
+    } catch (error) {
+      $("#backgroundMessage").textContent = error.message;
     }
   });
   $("#removeImage").addEventListener("click", async () => {
