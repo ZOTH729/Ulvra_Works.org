@@ -42,7 +42,7 @@
 
     <section class="admin-panel" id="backgroundPanel" hidden>
       <h2>Fundo do site</h2>
-      <p>Escolha uma imagem ou um vídeo MP4/WebM para usar como fundo. O vídeo será reproduzido sem áudio e em loop. Limite de vídeo: 200 MB.</p>
+      <p>Escolha uma imagem ou um vídeo MP4, WebM ou MKV para usar como fundo. Arquivos MKV são convertidos para MP4 no servidor (FFmpeg necessário). O vídeo será reproduzido sem áudio e em loop. Limite de envio: 200 MB.</p>
       <form class="admin-form" id="backgroundForm">
         <label for="backgroundFile">Selecionar imagem de fundo</label>
         <input id="backgroundFile" type="file" required>
@@ -50,8 +50,8 @@
       </form>
       <p class="admin-message" id="backgroundMessage" role="status"></p>
       <form class="admin-form" id="backgroundVideoForm">
-        <label for="backgroundVideoFile">Selecionar vídeo de fundo (MP4 ou WebM)</label>
-        <input id="backgroundVideoFile" type="file" accept="video/mp4,video/webm,.mp4,.webm" required>
+        <label for="backgroundVideoFile">Selecionar vídeo de fundo (MP4, WebM ou MKV)</label>
+        <input id="backgroundVideoFile" type="file" accept="video/mp4,video/webm,video/x-matroska,.mp4,.webm,.mkv" required>
         <button class="admin-button" type="submit">Aplicar vídeo como fundo</button>
       </form>
       <img class="admin-preview" id="backgroundPreview" src="/api/site-background" alt="Prévia da imagem de fundo atual" hidden>
@@ -189,7 +189,7 @@
         headers: {"X-CSRF-Token": csrf},
         body: form
       });
-      $("#backgroundMessage").textContent = "Vídeo de fundo atualizado.";
+      $("#backgroundMessage").textContent = "Vídeo de fundo atualizado. Se era MKV, ele foi convertido para MP4.";
       $("#backgroundVideoFile").value = "";
       await refreshBackgroundPreview();
     } catch (error) {
