@@ -77,8 +77,11 @@
 <script src="/static/js/app.js" defer></script>
 <script type="module">
   // A cena 3D só inicia depois do carregamento principal e em período ocioso.
+  // Em celulares, não carrega Three.js nem inicia a animação 3D.
+  const mobilePerformanceMode = window.matchMedia("(max-width: 760px), (pointer: coarse)").matches;
   const startAbyssd3D = () => import("/static/js/abyssd-3d.js").catch(() => {});
   const scheduleAbyssd3D = () => {
+    if (mobilePerformanceMode) return;
     if ("requestIdleCallback" in window) {
       window.requestIdleCallback(startAbyssd3D, { timeout: 2500 });
     } else {
@@ -97,45 +100,55 @@
 <script>
   const shell = document.querySelector(".app-shell");
   const backgroundVideo = document.getElementById("siteBackgroundVideo");
-  const startBackgroundVideo = async () => {
-    if (!backgroundVideo || !backgroundVideo.src) return;
-    backgroundVideo.muted = true;
-    backgroundVideo.defaultMuted = true;
-    try {
-      await backgroundVideo.play();
-    } catch (_) {
-      // Alguns navegadores móveis suspendem autoplay temporariamente.
-    }
-  };
+  const mobilePerformanceMode = window.matchMedia("(max-width: 760px), (pointer: coarse)").matches;
 
-  fetch("/api/site-background-video", {method: "HEAD", cache: "no-store"})
-    .then(async (response) => {
-      if (!response.ok) throw new Error("Sem vídeo de fundo");
+  // Em celulares, usa fundo estático para evitar baixar e decodificar vídeo pesado.
+  if (mobilePerformanceMode) {
+    fetch("/api/site-background", {method: "HEAD", cache: "no-store"})
+      .then((response) => {
+        if (response.ok) shell?.classList.add("has-site-background");
+      })
+      .catch(() => {});
+  } else {
+    const startBackgroundVideo = async () => {
+      if (!backgroundVideo || !backgroundVideo.src) return;
       backgroundVideo.muted = true;
       backgroundVideo.defaultMuted = true;
-      backgroundVideo.playsInline = true;
-      backgroundVideo.hidden = false;
-      backgroundVideo.src = "/api/site-background-video";
-      shell?.classList.add("has-site-background", "has-site-background-video");
-      backgroundVideo.load();
-      await startBackgroundVideo();
-    })
-    .catch(() => {
-      fetch("/api/site-background", {method: "HEAD", cache: "no-store"})
-        .then((response) => {
-          if (response.ok) shell?.classList.add("has-site-background");
-        })
-        .catch(() => {});
-    });
+      try {
+        await backgroundVideo.play();
+      } catch (_) {
+        // O navegador pode suspender a reprodução temporariamente.
+      }
+    };
 
-  // Retoma o vídeo quando o navegador móvel suspende a aba em segundo plano.
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) startBackgroundVideo();
-  });
-  window.addEventListener("pageshow", startBackgroundVideo);
-  backgroundVideo?.addEventListener("pause", () => {
-    if (!document.hidden) startBackgroundVideo();
-  });
+    fetch("/api/site-background-video", {method: "HEAD", cache: "no-store"})
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Sem vídeo de fundo");
+        backgroundVideo.muted = true;
+        backgroundVideo.defaultMuted = true;
+        backgroundVideo.playsInline = true;
+        backgroundVideo.hidden = false;
+        backgroundVideo.src = "/api/site-background-video";
+        shell?.classList.add("has-site-background", "has-site-background-video");
+        backgroundVideo.load();
+        await startBackgroundVideo();
+      })
+      .catch(() => {
+        fetch("/api/site-background", {method: "HEAD", cache: "no-store"})
+          .then((response) => {
+            if (response.ok) shell?.classList.add("has-site-background");
+          })
+          .catch(() => {});
+      });
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) startBackgroundVideo();
+    });
+    window.addEventListener("pageshow", startBackgroundVideo);
+    backgroundVideo?.addEventListener("pause", () => {
+      if (!document.hidden) startBackgroundVideo();
+    });
+  }
 </script>
 
 <script>
