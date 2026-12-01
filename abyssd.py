@@ -572,47 +572,76 @@ def main():
 # ═══════════════════════════════════════════════════════════
 #  API WEB — funções sem interface de terminal e sem cookies
 # ═══════════════════════════════════════════════════════════
-def search_media(query: str, limit: int = 12) -> list[dict]:
-    """Pesquisa vídeos públicos no YouTube e retorna metadados."""
+def search_media(query: str, limit: int = 12, platform: str = "all") -> list[dict]:
+    """Pesquisa conteúdo público no YouTube, SoundCloud ou em ambos."""
     from yt_dlp import YoutubeDL
+
     query = (query or "").strip()
     if not query or len(query) > 160:
         raise ValueError("Informe uma pesquisa entre 1 e 160 caracteres.")
-    opts = {"quiet": True, "no_warnings": True, "noplaylist": True,
-            "extract_flat": True, "skip_download": True,
-            "remote_components": ["ejs:github"]}
-    with YoutubeDL(opts) as ydl:
-        data = ydl.extract_info(f"ytsearch{max(1, min(limit, 20))}:{query}", download=False)
+    if platform not in ("all", "youtube", "soundcloud"):
+        raise ValueError("Plataforma de pesquisa inválida.")
+
+    sources = {
+        "youtube": ("ytsearch", "youtube"),
+        "soundcloud": ("scsearch", "soundcloud"),
+    }
+    selected = sources.items() if platform == "all" else [(platform, sources[platform])]
     results = []
-    for item in (data or {}).get("entries") or []:
-        if not item:
+    errors = []
+
+    for _key, (search_prefix, source_name) in selected:
+        opts = {
+            "quiet": True, "no_warnings": True, "noplaylist": True,
+            "extract_flat": True, "skip_download": True,
+            "remote_components": ["ejs:github"],
+        }
+        try:
+            with YoutubeDL(opts) as ydl:
+                data = ydl.extract_info(
+                    f"{search_prefix}{max(1, min(limit, 20))}:{query}",
+                    download=False,
+                )
+        except Exception as exc:
+            errors.append(f"{source_name}: {exc}")
             continue
-        media_id = item.get("id")
-        page_url = item.get("webpage_url") or (
-            f"https://www.youtube.com/watch?v={media_id}" if media_id else item.get("url"))
-        # Em buscas flat, o yt-dlp pode retornar "thumbnails" em vez de
-        # preencher diretamente o campo "thumbnail".
-        thumbnail = item.get("thumbnail")
-        if not thumbnail:
-            thumbnails = item.get("thumbnails") or []
-            valid = [
-                thumb for thumb in thumbnails
-                if isinstance(thumb, dict) and thumb.get("url")
-            ]
-            if valid:
-                thumbnail = valid[-1]["url"]
-        # Fallback para a miniatura padrão do YouTube quando a extração
-        # flat não fornece nenhuma URL de imagem.
-        if not thumbnail and media_id:
-            thumbnail = f"https://i.ytimg.com/vi/{media_id}/hqdefault.jpg"
 
-        results.append({
-            "id": media_id, "title": item.get("title") or "Sem título",
-            "url": page_url, "webpage_url": page_url,
-            "thumbnail": thumbnail, "duration": item.get("duration"),
-            "uploader": item.get("uploader") or item.get("channel") or "Canal desconhecido"})
-    return results
+        for item in (data or {}).get("entries") or []:
+            if not item:
+                continue
+            media_id = item.get("id")
+            page_url = item.get("webpage_url") or item.get("url")
+            if source_name == "youtube" and media_id and not str(page_url or "").startswith("http"):
+                page_url = f"https://www.youtube.com/watch?v={media_id}"
 
+            thumbnail = item.get("thumbnail")
+            if not thumbnail:
+                thumbnails = item.get("thumbnails") or []
+                valid = [
+                    thumb for thumb in thumbnails
+                    if isinstance(thumb, dict) and thumb.get("url")
+                ]
+                if valid:
+                    thumbnail = valid[-1]["url"]
+            if not thumbnail and source_name == "youtube" and media_id:
+                thumbnail = f"https://i.ytimg.com/vi/{media_id}/hqdefault.jpg"
+
+            if not page_url:
+                continue
+            results.append({
+                "id": media_id,
+                "title": item.get("title") or "Sem título",
+                "url": page_url,
+                "webpage_url": page_url,
+                "thumbnail": thumbnail,
+                "duration": item.get("duration"),
+                "uploader": item.get("uploader") or item.get("channel") or "Canal desconhecido",
+                "platform": source_name,
+            })
+
+    if not results and errors:
+        raise RuntimeError("Não foi possível consultar as plataformas selecionadas.")
+    return results[:max(1, min(limit, 20))]
 
 def inspect_media(url: str) -> dict:
     """Obtém metadados e resoluções disponíveis de uma URL individual."""
