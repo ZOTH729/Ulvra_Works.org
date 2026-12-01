@@ -442,3 +442,31 @@ h1 {
 @media (prefers-reduced-motion:reduce) {
   .content-section:not([hidden]), .toast { animation: none !important; }
 }
+
+
+/* Seletor de plataforma da pesquisa */
+.search-platform-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.search-platform-field select {
+  min-width: 190px;
+  padding: 9px 32px 9px 11px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  font: inherit;
+}
+.search-platform-field select:focus {
+  outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  outline-offset: 2px;
+}
+@media (max-width: 760px) {
+  .search-platform-field { align-items: flex-start; flex-direction: column; gap: 6px; }
+  .search-platform-field select { width: 100%; }
+}
