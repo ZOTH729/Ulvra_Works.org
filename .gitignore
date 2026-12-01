@@ -10,3 +10,6 @@ config/config.json
 # Dados locais e logs
 downloads/
 server.log
+
+# Autenticação e imagem privada da administração Abyssd
+instance/
