@@ -66,9 +66,8 @@
   <div class="music-gate-panel">
     <span class="music-gate-kicker">ABYSSD.IO · AUDIO EXPERIENCE</span>
     <h2 id="musicGateTitle">Antes de entrar</h2>
-    <p id="musicGateDescription">Este site tem uma música de fundo. Escolha como deseja continuar.</p>
+    <p id="musicGateDescription">Para entrar no site, ative a música de fundo.</p>
     <button class="music-gate-primary" id="musicGatePlay" type="button">▶ Ativar música e entrar</button>
-    <button class="music-gate-secondary" id="musicGateSkip" type="button">Entrar sem áudio</button>
     <p class="music-gate-message" id="musicGateMessage" role="status"></p>
   </div>
 </div>
@@ -119,7 +118,6 @@
   const gate = document.getElementById("musicGate");
   const audio = document.getElementById("siteBackgroundMusic");
   const playButton = document.getElementById("musicGatePlay");
-  const skipButton = document.getElementById("musicGateSkip");
   const message = document.getElementById("musicGateMessage");
   const toggle = document.getElementById("musicToggle");
   const closeGate = () => {
@@ -149,13 +147,8 @@
       closeGate();
       syncToggle();
     } catch (_) {
-      message.textContent = "O navegador não conseguiu iniciar o áudio. Tente novamente ou entre sem áudio.";
+      message.textContent = "Não foi possível iniciar o áudio. Verifique o volume e tente novamente.";
     }
-  });
-  skipButton.addEventListener("click", () => {
-    audio.pause();
-    closeGate();
-    syncToggle();
   });
   toggle.addEventListener("click", async () => {
     if (audio.paused) {
