@@ -28,6 +28,7 @@ INSTANCE_ROOT = ROOT / "instance"
 AUTH_FILE = INSTANCE_ROOT / "admin_auth.json"
 SESSION_KEY_FILE = INSTANCE_ROOT / "session_secret"
 DISPLAY_IMAGE = INSTANCE_ROOT / "display-image.webp"
+SITE_BACKGROUND = INSTANCE_ROOT / "site-background.webp"
 INSTANCE_ROOT.mkdir(parents=True, exist_ok=True)
 if not SESSION_KEY_FILE.exists():
     SESSION_KEY_FILE.write_text(secrets.token_urlsafe(48), encoding="utf-8")
@@ -297,6 +298,58 @@ def admin_delete_image():
         return jsonify({"error": "Token de segurança inválido."}), 403
     DISPLAY_IMAGE.unlink(missing_ok=True)
     return jsonify({"ok": True, "message": "Imagem removida."})
+
+
+@app.get("/api/admin/background")
+@admin_required
+def admin_background_status():
+    return jsonify({"has_image": SITE_BACKGROUND.is_file()})
+
+
+@app.post("/api/admin/background")
+@admin_required
+def admin_upload_background():
+    if not valid_admin_csrf():
+        return jsonify({"error": "Token de segurança inválido."}), 403
+    upload = request.files.get("image")
+    if not upload or not upload.filename:
+        return jsonify({"error": "Selecione um arquivo de imagem."}), 400
+    try:
+        upload.stream.seek(0)
+        with Image.open(upload.stream) as check:
+            check.verify()
+        upload.stream.seek(0)
+        with Image.open(upload.stream) as source:
+            image = ImageOps.exif_transpose(source)
+            has_alpha = "A" in image.getbands() or "transparency" in image.info
+            image = image.convert("RGBA" if has_alpha else "RGB")
+            temp_path = INSTANCE_ROOT / ("site-background-" + secrets.token_hex(8) + ".uploading")
+            image.save(temp_path, format="WEBP", quality=88, method=6)
+        os.replace(temp_path, SITE_BACKGROUND)
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError, Image.DecompressionBombWarning):
+        return jsonify({"error": "O arquivo não é uma imagem válida ou é grande demais."}), 400
+    except Exception:
+        app.logger.exception("Falha ao processar imagem de fundo")
+        return jsonify({"error": "Não foi possível processar essa imagem."}), 400
+    return jsonify({"ok": True, "message": "Imagem de fundo atualizada."})
+
+
+@app.delete("/api/admin/background")
+@admin_required
+def admin_delete_background():
+    if not valid_admin_csrf():
+        return jsonify({"error": "Token de segurança inválido."}), 403
+    SITE_BACKGROUND.unlink(missing_ok=True)
+    return jsonify({"ok": True, "message": "Imagem de fundo removida."})
+
+
+@app.get("/api/site-background")
+def site_background():
+    if not SITE_BACKGROUND.is_file():
+        return "", 404
+    response = send_file(SITE_BACKGROUND, mimetype="image/webp", conditional=True)
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @app.get("/api/hero-image")
