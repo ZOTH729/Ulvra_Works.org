@@ -41,15 +41,21 @@
     </section>
 
     <section class="admin-panel" id="backgroundPanel" hidden>
-      <h2>Imagem de fundo do site</h2>
-      <p>Envie uma imagem para usar como fundo em toda a página. O sistema aceita imagens de diferentes dimensões, converte para WebP e adapta a exibição ao tamanho da tela, sem exigir edição manual.</p>
+      <h2>Fundo do site</h2>
+      <p>Escolha uma imagem ou um vídeo MP4/WebM para usar como fundo. O vídeo será reproduzido sem áudio e em loop. Limite de vídeo: 200 MB.</p>
       <form class="admin-form" id="backgroundForm">
         <label for="backgroundFile">Selecionar imagem de fundo</label>
         <input id="backgroundFile" type="file" required>
         <button class="admin-button" type="submit">Aplicar como fundo</button>
       </form>
       <p class="admin-message" id="backgroundMessage" role="status"></p>
+      <form class="admin-form" id="backgroundVideoForm">
+        <label for="backgroundVideoFile">Selecionar vídeo de fundo (MP4 ou WebM)</label>
+        <input id="backgroundVideoFile" type="file" accept="video/mp4,video/webm,.mp4,.webm" required>
+        <button class="admin-button" type="submit">Aplicar vídeo como fundo</button>
+      </form>
       <img class="admin-preview" id="backgroundPreview" src="/api/site-background" alt="Prévia da imagem de fundo atual" hidden>
+      <video class="admin-preview" id="backgroundVideoPreview" controls muted loop playsinline hidden></video>
       <div class="admin-actions">
         <button class="admin-button secondary" id="removeBackground" type="button">Remover fundo</button>
         <button class="admin-button secondary" id="logoutButton" type="button">Sair</button>
@@ -88,7 +94,10 @@
     try {
       const status = await request("/api/admin/background");
       $("#backgroundPreview").hidden = !status.has_image;
+      $("#backgroundVideoPreview").hidden = !status.has_video;
       if (status.has_image) $("#backgroundPreview").src = "/api/site-background?refresh=" + Date.now();
+      if (status.has_video) $("#backgroundVideoPreview").src = "/api/site-background-video?refresh=" + Date.now();
+      else $("#backgroundVideoPreview").removeAttribute("src");
     } catch (_) {
       $("#backgroundPreview").hidden = true;
     }
@@ -163,11 +172,35 @@
       $("#backgroundMessage").textContent = error.message;
     }
   });
+  $("#backgroundVideoForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const file = $("#backgroundVideoFile").files[0];
+    if (!file) return;
+    if (file.size > 200 * 1024 * 1024) {
+      $("#backgroundMessage").textContent = "O vídeo ultrapassa o limite de 200 MB.";
+      return;
+    }
+    const form = new FormData();
+    form.append("video", file);
+    $("#backgroundMessage").textContent = "Enviando vídeo...";
+    try {
+      await request("/api/admin/background/video", {
+        method: "POST",
+        headers: {"X-CSRF-Token": csrf},
+        body: form
+      });
+      $("#backgroundMessage").textContent = "Vídeo de fundo atualizado.";
+      $("#backgroundVideoFile").value = "";
+      await refreshBackgroundPreview();
+    } catch (error) {
+      $("#backgroundMessage").textContent = error.message;
+    }
+  });
   $("#removeBackground").addEventListener("click", async () => {
-    if (!confirm("Remover a imagem de fundo do site?")) return;
+    if (!confirm("Remover o fundo atual do site?")) return;
     try {
       await request("/api/admin/background", {method:"DELETE", headers:{"X-CSRF-Token":csrf}});
-      $("#backgroundMessage").textContent = "Imagem de fundo removida.";
+      $("#backgroundMessage").textContent = "Fundo removido.";
       await refreshBackgroundPreview();
     } catch (error) {
       $("#backgroundMessage").textContent = error.message;
