@@ -31,6 +31,7 @@ SESSION_KEY_FILE = INSTANCE_ROOT / "session_secret"
 DISPLAY_IMAGE = INSTANCE_ROOT / "display-image.webp"
 SITE_BACKGROUND = INSTANCE_ROOT / "site-background.webp"
 SITE_BACKGROUND_VIDEO = INSTANCE_ROOT / "site-background-video"
+SITE_BACKGROUND_MUSIC = INSTANCE_ROOT / "site-background-music.mp3"
 INSTANCE_ROOT.mkdir(parents=True, exist_ok=True)
 if not SESSION_KEY_FILE.exists():
     SESSION_KEY_FILE.write_text(secrets.token_urlsafe(48), encoding="utf-8")
@@ -306,7 +307,7 @@ def admin_delete_image():
 @admin_required
 def admin_background_status():
     video_path = next((p for p in (SITE_BACKGROUND_VIDEO.with_suffix(".mp4"), SITE_BACKGROUND_VIDEO.with_suffix(".webm")) if p.is_file()), None)
-    return jsonify({"has_image": SITE_BACKGROUND.is_file(), "has_video": video_path is not None})
+    return jsonify({"has_image": SITE_BACKGROUND.is_file(), "has_video": video_path is not None, "has_music": SITE_BACKGROUND_MUSIC.is_file()})
 
 
 @app.post("/api/admin/background")
@@ -407,6 +408,78 @@ def admin_upload_background_video():
         temp_path.unlink(missing_ok=True)
         converted_path.unlink(missing_ok=True)
     return jsonify({"ok": True, "message": "Vídeo de fundo atualizado. O MKV, quando enviado, foi convertido para MP4 compatível com navegadores."})
+
+
+@app.post("/api/admin/background/music")
+@admin_required
+def admin_upload_background_music():
+    if not valid_admin_csrf():
+        return jsonify({"error": "Token de segurança inválido."}), 403
+    upload = request.files.get("music")
+    if not upload or not upload.filename:
+        return jsonify({"error": "Selecione um arquivo de áudio ou vídeo."}), 400
+    if request.content_length and request.content_length > 210 * 1024 * 1024:
+        return jsonify({"error": "O arquivo ultrapassa o limite de 200 MB."}), 413
+
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        return jsonify({"error": "O servidor precisa ter FFmpeg instalado para converter o arquivo enviado."}), 503
+
+    token = secrets.token_hex(8)
+    temp_path = INSTANCE_ROOT / ("site-background-music-" + token + ".uploading")
+    converted_path = INSTANCE_ROOT / ("site-background-music-" + token + ".mp3")
+    try:
+        upload.save(temp_path)
+        if not temp_path.is_file() or temp_path.stat().st_size == 0:
+            raise ValueError("O arquivo enviado está vazio.")
+        try:
+            subprocess.run(
+                [
+                    ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
+                    "-i", str(temp_path), "-map", "0:a:0", "-vn", "-sn", "-dn",
+                    "-map_metadata", "-1", "-codec:a", "libmp3lame",
+                    "-b:a", "192k", "-ar", "44100", "-ac", "2",
+                    str(converted_path),
+                ],
+                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                timeout=600,
+            )
+        except subprocess.TimeoutExpired:
+            raise ValueError("A conversão demorou demais. Tente um arquivo menor.")
+        except subprocess.CalledProcessError as error:
+            detail = error.stderr.decode("utf-8", errors="replace")[-500:]
+            app.logger.warning("FFmpeg não conseguiu extrair áudio: %s", detail)
+            raise ValueError("Não foi possível extrair áudio desse arquivo. Verifique se ele contém uma faixa de áudio válida.")
+        if not converted_path.is_file() or converted_path.stat().st_size == 0:
+            raise ValueError("A conversão não gerou um arquivo de áudio válido.")
+        os.replace(converted_path, SITE_BACKGROUND_MUSIC)
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+    except Exception:
+        app.logger.exception("Falha ao salvar música de fundo")
+        return jsonify({"error": "Não foi possível processar o arquivo enviado."}), 400
+    finally:
+        temp_path.unlink(missing_ok=True)
+        converted_path.unlink(missing_ok=True)
+    return jsonify({"ok": True, "message": "Música de fundo atualizada e convertida para MP3."})
+
+
+@app.delete("/api/admin/background/music")
+@admin_required
+def admin_delete_background_music():
+    if not valid_admin_csrf():
+        return jsonify({"error": "Token de segurança inválido."}), 403
+    SITE_BACKGROUND_MUSIC.unlink(missing_ok=True)
+    return jsonify({"ok": True, "message": "Música de fundo removida."})
+
+
+@app.get("/api/site-background-music")
+def site_background_music():
+    if not SITE_BACKGROUND_MUSIC.is_file():
+        return "", 404
+    response = send_file(SITE_BACKGROUND_MUSIC, mimetype="audio/mpeg", conditional=True)
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @app.delete("/api/admin/background")
