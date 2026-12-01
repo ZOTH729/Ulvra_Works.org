@@ -61,6 +61,19 @@
     <footer class="footer"><span>abyssd.io</span><span>Pesquise · Ouça · Baixe</span><span>Use apenas conteúdos que você tem autorização para baixar.</span><span class="footer-credit">By zoth</span></footer>
   </main>
 </div>
+
+<div class="music-gate" id="musicGate" hidden role="dialog" aria-modal="true" aria-labelledby="musicGateTitle" aria-describedby="musicGateDescription">
+  <div class="music-gate-panel">
+    <span class="music-gate-kicker">ABYSSD.IO · AUDIO EXPERIENCE</span>
+    <h2 id="musicGateTitle">Antes de entrar</h2>
+    <p id="musicGateDescription">Este site tem uma música de fundo. Escolha como deseja continuar.</p>
+    <button class="music-gate-primary" id="musicGatePlay" type="button">▶ Ativar música e entrar</button>
+    <button class="music-gate-secondary" id="musicGateSkip" type="button">Entrar sem áudio</button>
+    <p class="music-gate-message" id="musicGateMessage" role="status"></p>
+  </div>
+</div>
+<audio id="siteBackgroundMusic" loop preload="none"></audio>
+<button class="music-toggle" id="musicToggle" type="button" aria-label="Reproduzir música" hidden>♫ Música</button>
 <div class="toast-region" id="toastRegion" aria-live="polite"></div>
 <script src="/static/js/app.js" defer></script>
 <script type="module">
@@ -99,6 +112,61 @@
         })
         .catch(() => {});
     });
+</script>
+
+<script>
+(() => {
+  const gate = document.getElementById("musicGate");
+  const audio = document.getElementById("siteBackgroundMusic");
+  const playButton = document.getElementById("musicGatePlay");
+  const skipButton = document.getElementById("musicGateSkip");
+  const message = document.getElementById("musicGateMessage");
+  const toggle = document.getElementById("musicToggle");
+  const closeGate = () => {
+    gate.hidden = true;
+    document.body.classList.remove("music-gate-open");
+    toggle.hidden = false;
+  };
+  const syncToggle = () => {
+    toggle.textContent = audio.paused ? "♫ Música" : "Ⅱ Pausar música";
+    toggle.setAttribute("aria-label", audio.paused ? "Reproduzir música" : "Pausar música");
+  };
+  fetch("/api/site-background-music", {method:"HEAD", cache:"no-store"})
+    .then((response) => {
+      if (!response.ok) return;
+      audio.src = "/api/site-background-music";
+      gate.hidden = false;
+      document.body.classList.add("music-gate-open");
+      playButton.focus();
+    })
+    .catch(() => {});
+  playButton.addEventListener("click", async () => {
+    message.textContent = "Iniciando música...";
+    try {
+      await audio.play();
+      closeGate();
+      syncToggle();
+    } catch (_) {
+      message.textContent = "O navegador não conseguiu iniciar o áudio. Tente novamente ou entre sem áudio.";
+    }
+  });
+  skipButton.addEventListener("click", () => {
+    audio.pause();
+    closeGate();
+    syncToggle();
+  });
+  toggle.addEventListener("click", async () => {
+    if (audio.paused) {
+      try { await audio.play(); }
+      catch (_) { message.textContent = "Não foi possível reproduzir a música neste navegador."; }
+    } else {
+      audio.pause();
+    }
+    syncToggle();
+  });
+  audio.addEventListener("play", syncToggle);
+  audio.addEventListener("pause", syncToggle);
+})();
 </script>
 </body>
 </html>
