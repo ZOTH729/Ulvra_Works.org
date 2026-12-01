@@ -75,5 +75,10 @@
   if (document.readyState === "complete") scheduleAbyssd3D();
   else window.addEventListener("load", scheduleAbyssd3D, { once: true });
 </script>
+<script>
+  const heroImage = document.getElementById("heroImage");
+  heroImage.addEventListener("load", () => { heroImage.hidden = false; });
+  heroImage.addEventListener("error", () => { heroImage.hidden = true; });
+</script>
 </body>
 </html>
