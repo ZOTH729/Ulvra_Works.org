@@ -86,10 +86,12 @@ function mediaCard(media) {
 }
 async function search(query) {
   const platform = $("#searchPlatform").value;
-  if (platform === "tiktok") {
-    const target = "https://www.tiktok.com/search?q=" + encodeURIComponent(query);
+  if (platform === "tiktok" || platform === "instagram") {
+    const target = platform === "tiktok"
+      ? "https://www.tiktok.com/search?q=" + encodeURIComponent(query)
+      : "https://www.instagram.com/explore/search/keyword/?q=" + encodeURIComponent(query);
     window.open(target, "_blank", "noopener,noreferrer");
-    toast("A pesquisa do TikTok foi aberta em outra aba.");
+    toast("A pesquisa foi aberta em outra aba.");
     return;
   }
   $("#resultsSection").hidden = false;
