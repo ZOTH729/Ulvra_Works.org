@@ -620,7 +620,7 @@ def search_media(query: str, limit: int = 12, platform: str = "all") -> list[dic
             if source_name == "youtube" and media_id and not str(page_url or "").startswith("http"):
                 page_url = f"https://www.youtube.com/watch?v={media_id}"
 
-            thumbnail = item.get("thumbnail")
+            thumbnail = item.get("thumbnail") or item.get("artwork_url")
             if not thumbnail:
                 thumbnails = item.get("thumbnails") or []
                 valid = [
@@ -839,7 +839,7 @@ def inspect_media(url: str) -> dict:
     if creator_profile_url and not creator_username and platform in ("youtube", "soundcloud", "instagram"):
         creator_username = urlsplit(creator_profile_url).path.strip("/").split("/")[0] or None
     return {"id": info.get("id"), "title": info.get("title") or "Sem título",
-            "url": info.get("webpage_url") or url, "thumbnail": info.get("thumbnail"),
+            "url": info.get("webpage_url") or url, "thumbnail": info.get("thumbnail") or info.get("artwork_url"),
             "duration": info.get("duration"), "platform": platform,
             "uploader": info.get("uploader") or info.get("channel") or "Canal desconhecido",
             "creator_username": creator_username,
@@ -950,7 +950,7 @@ def list_media_from_url(url: str, limit: int = 12, start: int = 1) -> list[dict]
         seen.add(unique_key)
 
         thumbnails = entry.get("thumbnails") or []
-        thumbnail = entry.get("thumbnail")
+        thumbnail = entry.get("thumbnail") or entry.get("artwork_url")
         if not thumbnail and thumbnails:
             thumbnail = next(
                 (thumb.get("url") for thumb in reversed(thumbnails)
