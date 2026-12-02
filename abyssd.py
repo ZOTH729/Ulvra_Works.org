@@ -928,6 +928,7 @@ def list_media_from_url(url: str, limit: int = 12, start: int = 1) -> list[dict]
         item_url = (
             entry.get("webpage_url")
             or entry.get("original_url")
+            or entry.get("permalink_url")
             or entry.get("url")
         )
         if not item_url or not str(item_url).startswith(("https://", "http://")):
@@ -950,13 +951,19 @@ def list_media_from_url(url: str, limit: int = 12, start: int = 1) -> list[dict]
         seen.add(unique_key)
 
         thumbnails = entry.get("thumbnails") or []
-        thumbnail = entry.get("thumbnail") or entry.get("artwork_url")
+        thumbnail = (
+            entry.get("thumbnail")
+            or entry.get("artwork_url")
+            or entry.get("album_art")
+        )
         if not thumbnail and thumbnails:
             thumbnail = next(
                 (thumb.get("url") for thumb in reversed(thumbnails)
                  if isinstance(thumb, dict) and thumb.get("url")),
                 None,
             )
+        if thumbnail and str(thumbnail).startswith("//"):
+            thumbnail = "https:" + str(thumbnail)
 
         items.append({
             "id": item_id,
