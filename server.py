@@ -186,6 +186,11 @@ def erased_backend_index():
     return send_from_directory(ROOT / "ErasedBackend", "index.html")
 
 
+@app.get("/ErasedBackend/<path:filename>")
+def erased_backend_static(filename):
+    return send_from_directory(ROOT / "ErasedBackend", filename)
+
+
 @app.post("/api/erased/remove")
 def erased_remove_background():
     global ERASED_MODEL_SESSION
