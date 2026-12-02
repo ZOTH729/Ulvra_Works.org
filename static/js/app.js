@@ -189,12 +189,29 @@ function refreshResultsCarousel() {
   stage.classList.toggle("is-expanded", resultsExpanded);
   stage.classList.toggle("is-3d", !resultsExpanded);
   if (resultsExpanded) {
+    stage.style.display = "grid";
     cards.forEach((card) => {
-      card.style.transform = ""; card.style.zIndex = ""; card.style.opacity = "";
-      card.style.filter = ""; card.style.pointerEvents = ""; card.removeAttribute("aria-hidden");
+      card.style.position = "relative";
+      card.style.top = "auto";
+      card.style.left = "auto";
+      card.style.width = "auto";
+      card.style.transform = "none";
+      card.style.zIndex = "auto";
+      card.style.opacity = "1";
+      card.style.visibility = "visible";
+      card.style.display = "block";
+      card.style.filter = "none";
+      card.style.pointerEvents = "auto";
+      card.removeAttribute("aria-hidden");
     });
     return;
   }
+  stage.style.display = "block";
+  cards.forEach((card) => {
+    card.style.position = "absolute";
+    card.style.visibility = "visible";
+    card.style.display = "block";
+  });
   const mobile = window.matchMedia("(max-width:760px), (pointer:coarse)").matches;
   const radius = mobile ? 150 : Math.min(330, Math.max(210, cards.length * 25));
   const step = 360 / Math.max(cards.length, 1);
