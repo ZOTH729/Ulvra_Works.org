@@ -94,20 +94,19 @@
 <div class="toast-region" id="toastRegion" aria-live="polite"></div>
 <script src="/static/js/app.js" defer></script>
 <script type="module">
-  // A cena 3D só inicia depois do carregamento principal e em período ocioso.
-  // Em celulares, não carrega Three.js nem inicia a animação 3D.
-  const mobilePerformanceMode = window.matchMedia("(max-width: 760px), (pointer: coarse)").matches;
-  const startAbyssd3D = () => import("/static/js/abyssd-3d.js").catch(() => {});
-  const scheduleAbyssd3D = () => {
-    if (mobilePerformanceMode) return;
+  // O ambiente usa CSS 3D leve e funciona também em telas sensíveis ao toque.
+  const startAbyssdRoom = () => import("/static/js/abyssd-3d.js").catch((error) => {
+    console.error("Não foi possível iniciar a sala 3D do Abyssd:", error);
+  });
+  const scheduleAbyssdRoom = () => {
     if ("requestIdleCallback" in window) {
-      window.requestIdleCallback(startAbyssd3D, { timeout: 2500 });
+      window.requestIdleCallback(startAbyssdRoom, { timeout: 1200 });
     } else {
-      window.setTimeout(startAbyssd3D, 1200);
+      window.setTimeout(startAbyssdRoom, 350);
     }
   };
-  if (document.readyState === "complete") scheduleAbyssd3D();
-  else window.addEventListener("load", scheduleAbyssd3D, { once: true });
+  if (document.readyState === "complete") scheduleAbyssdRoom();
+  else window.addEventListener("load", scheduleAbyssdRoom, { once: true });
 </script>
 <script>
   const heroImage = document.getElementById("heroImage");
