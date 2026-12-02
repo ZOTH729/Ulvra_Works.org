@@ -32,7 +32,11 @@ function duration(value) {
   const m = Math.floor((n % 3600) / 60), s = Math.floor(n % 60);
   return h ? h + ":" + String(m).padStart(2,"0") + ":" + String(s).padStart(2,"0") : m + ":" + String(s).padStart(2,"0");
 }
-function imageUrl(value) { return value && /^https?:\/\//i.test(value) ? value : ""; }
+function imageUrl(value) {
+  if (typeof value !== "string") return "";
+  const candidate = value.trim().startsWith("//") ? "https:" + value.trim() : value.trim();
+  return /^https?:\/\//i.test(candidate) ? candidate : "";
+}
 function safeDate(value) {
   if (!value) return "Recente";
   const date = new Date(value);
@@ -78,7 +82,7 @@ function mediaCard(media) {
   channel.textContent = [media.uploader || "Canal desconhecido", platformNames[media.platform] || "Mídia"].join(" · ");
   const hint = document.createElement("span");
   hint.className = "result-preview-hint";
-  hint.textContent = media.platform === "soundcloud" ? "Passe o mouse para abrir o player · Clique para ouvir" : "Passe o mouse para prévia · Clique para assistir com som";
+  hint.textContent = media.platform === "soundcloud" ? "Clique para abrir o player do SoundCloud" : "Passe o mouse para prévia · Clique para assistir com som";
   const actions = document.createElement("div");
   actions.className = "media-card-actions";
   const preview = document.createElement("button");
@@ -100,7 +104,7 @@ function mediaCard(media) {
   });
   card.addEventListener("click", (event) => {
     if (event.target.closest("button, iframe")) return;
-    setResultPreview(card, media, media.platform !== "soundcloud");
+    setResultPreview(card, media, false);
   });
   return card;
 }
@@ -606,7 +610,7 @@ function creatorVideoCard(media) {
   const playHint = document.createElement("span");
   playHint.className = "creator-play-hint";
   playHint.textContent = media.platform === "soundcloud"
-    ? "Clique para abrir o player e reproduzir quando quiser"
+    ? "Clique para abrir o player do SoundCloud"
     : "Passe o mouse para prévia · Clique para assistir com som";
   card.append(playHint);
 
@@ -619,7 +623,7 @@ function creatorVideoCard(media) {
   });
   card.addEventListener("click", (event) => {
     if (event.target.closest("button, iframe")) return;
-    setCreatorVideoPreview(card, media, media.platform !== "soundcloud");
+    setCreatorVideoPreview(card, media, false);
   });
 
   const button = document.createElement("button");
