@@ -121,11 +121,14 @@ def upscale_erased_image(image, scale, session):
     rgb = image.convert("RGB")
     width, height = rgb.size
     source = np.asarray(rgb, dtype=np.uint8)
-    output = np.empty((height * 4, width * 4, 3), dtype=np.uint8)
+    # Não aloca o quadro 4x inteiro: processa e grava diretamente no resultado final.
+    output_width = width * scale
+    output_height = height * scale
+    output = Image.new("RGB", (output_width, output_height))
     input_name = session.get_inputs()[0].name
     output_name = session.get_outputs()[0].name
-    tile_size = 128
-    overlap = 16
+    tile_size = 64
+    overlap = 8
 
     for top in range(0, height, tile_size):
         bottom = min(top + tile_size, height)
@@ -143,17 +146,24 @@ def upscale_erased_image(image, scale, session):
             crop_bottom = crop_top + (bottom - top) * 4
             crop_left = (left - ext_left) * 4
             crop_right = crop_left + (right - left) * 4
-            output[top * 4:bottom * 4, left * 4:right * 4] = (
-                predicted[crop_top:crop_bottom, crop_left:crop_right] * 255.0
-            ).round().astype(np.uint8)
+            tile_result = Image.fromarray(
+                (predicted[crop_top:crop_bottom, crop_left:crop_right] * 255.0)
+                .round().astype(np.uint8),
+                mode="RGB",
+            )
+            if scale == 2:
+                tile_result = tile_result.resize(
+                    (tile_result.width // 2, tile_result.height // 2),
+                    Image.Resampling.LANCZOS,
+                )
+            output.paste(tile_result, (left * scale, top * scale))
 
-    result = Image.fromarray(output, mode="RGB")
     if "A" in image.getbands():
-        alpha = image.getchannel("A").resize((width * 4, height * 4), Image.Resampling.LANCZOS)
-        result.putalpha(alpha)
-    if scale == 2:
-        result = result.resize((width * 2, height * 2), Image.Resampling.LANCZOS)
-    return result
+        alpha = image.getchannel("A").resize(
+            (output_width, output_height), Image.Resampling.LANCZOS
+        )
+        output.putalpha(alpha)
+    return output
 
 
 
@@ -376,8 +386,8 @@ def erased_upscale_image():
         if image_format not in ("PNG", "JPEG", "WEBP"):
             return jsonify({"error": "Formato não aceito. Envie PNG, JPG ou WEBP."}), 400
         width, height = image.size
-        if width * height > 2_000_000:
-            return jsonify({"error": "Para melhorar a imagem, o limite é de 2 megapixels por arquivo."}), 400
+        if width * height > 500_000:
+            return jsonify({"error": "Para proteger a memória do servidor, o limite temporário é de 500 mil pixels. Reduza a imagem e tente novamente."}), 400
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError, Image.DecompressionBombWarning):
         return jsonify({"error": "O arquivo enviado não é uma imagem válida."}), 400
 
