@@ -21,7 +21,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from flask import Flask, jsonify, request, send_file, send_from_directory, session
-from abyssd import download_media, inspect_media, list_creator_videos, search_media
+from abyssd import download_media, inspect_media, list_creator_videos, search_media, search_tiktok_videos
 
 ROOT = Path(__file__).resolve().parent
 TEMP_ROOT = ROOT / "downloads" / "temp"
@@ -530,10 +530,11 @@ def api_search():
     if len(query) < 2 or len(query) > 160:
         return jsonify({"error": "A pesquisa deve ter entre 2 e 160 caracteres."}), 400
     platform = (request.args.get("platform") or "all").strip().lower()
-    if platform not in ("all", "youtube", "soundcloud"):
+    if platform not in ("all", "youtube", "soundcloud", "tiktok"):
         return jsonify({"error": "Plataforma de pesquisa inválida."}), 400
     try:
-        return jsonify({"results": search_media(query, platform=platform)})
+        results = search_tiktok_videos(query) if platform == "tiktok" else search_media(query, platform=platform)
+        return jsonify({"results": results})
     except Exception:
         app.logger.exception("Falha na pesquisa")
         return jsonify({"error": "Não foi possível pesquisar agora. Tente novamente."}), 502
