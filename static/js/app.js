@@ -266,6 +266,34 @@ $("#searchForm").addEventListener("submit", (event) => {
   $("#urlInput").value = "";
   search(query);
 });
+
+function renderLinkResults(items, title = "Conteúdos do link") {
+  const grid = $("#resultsGrid");
+  grid.replaceChildren();
+  resultsExpanded = false; resultsRotation = 0; resultsPaused = false;
+  grid.classList.remove("is-expanded");
+  $("#resultsTitle").textContent = title;
+  $("#resultCount").textContent = items.length + (items.length === 1 ? " mídia" : " mídias");
+  $("#resultsSection").hidden = false;
+  items.forEach((item) => grid.append(mediaCard(item)));
+  refreshResultsCarousel();
+}
+async function loadLinkCollection(url, fallbackMedia) {
+  try {
+    const data = await api("/api/link-collection", {
+      method: "POST", body: JSON.stringify({ url })
+    });
+    const items = (data.items || []).filter((item) => item && item.url);
+    if (items.length) {
+      renderLinkResults(items, "Conteúdos do perfil ou playlist");
+    } else {
+      renderLinkResults([fallbackMedia]);
+    }
+  } catch (_) {
+    renderLinkResults([fallbackMedia]);
+  }
+}
+
 $("#inspectButton").addEventListener("click", async () => {
   const url = $("#urlInput").value.trim();
   if (!url) return toast("Cole um link primeiro.");
@@ -282,6 +310,8 @@ $("#inspectButton").addEventListener("click", async () => {
     $("#creatorSection").hidden = true;
     $("#creatorVideos").replaceChildren();
     selectMedia(data.media);
+    renderLinkResults([data.media]);
+    loadLinkCollection(url, data.media);
     if (state.creatorUsername) {
       state.creatorLoadedFor = state.creatorUsername;
       loadCreatorVideos(true);
