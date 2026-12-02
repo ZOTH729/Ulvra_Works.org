@@ -545,7 +545,22 @@ def api_inspect():
     data = request.get_json(silent=True) or {}
     try:
         url = validate_media_url(data.get("url", ""))
-        return jsonify({"media": inspect_media(url)})
+        collection_items = list_media_from_url(url, limit=12)
+        if collection_items:
+            first = collection_items[0]
+            try:
+                media = inspect_media(first["url"])
+            except Exception:
+                media = dict(first)
+                media["heights"] = []
+            media["platform"] = first.get("platform") or media.get("platform")
+            if media.get("platform") == "tiktok":
+                profile_match = re.search(r"tiktok\.com/@([A-Za-z0-9._]{2,30})", url, re.I)
+                if profile_match:
+                    media["creator_username"] = profile_match.group(1)
+                    media["creator_profile_url"] = f"https://www.tiktok.com/@{profile_match.group(1)}"
+            return jsonify({"media": media, "items": collection_items})
+        return jsonify({"media": inspect_media(url), "items": []})
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     except Exception:
