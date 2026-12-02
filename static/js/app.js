@@ -51,7 +51,12 @@ function makeCover(media, className) {
   cover.className = className || "media-cover";
   const img = document.createElement("img");
   img.loading = "lazy"; img.alt = "";
-  img.src = imageUrl(media.thumbnail);
+  const thumbnail = media.thumbnail || (Array.isArray(media.thumbnails)
+    ? [...media.thumbnails].reverse().find((item) => item && imageUrl(item.url))?.url
+    : "");
+  const thumbnailUrl = imageUrl(thumbnail);
+  if (thumbnailUrl) img.src = thumbnailUrl;
+  else img.hidden = true;
   img.onerror = () => { img.style.display = "none"; };
   cover.append(img);
   if (media.duration) {
@@ -140,9 +145,14 @@ $("#inspectButton").addEventListener("click", async () => {
     state.creatorAvatar = data.media.creator_avatar || null;
     state.creatorNextStart = null;
     state.creatorLoadedFor = null;
+    state.creatorLoadFailed = false;
     $("#creatorSection").hidden = true;
     $("#creatorVideos").replaceChildren();
     selectMedia(data.media);
+    if (state.creatorUsername) {
+      state.creatorLoadedFor = state.creatorUsername;
+      loadCreatorVideos(true);
+    }
   } catch (error) { toast(error.message); }
   finally { button.disabled = false; button.textContent = "Analisar link"; }
 });
@@ -197,7 +207,12 @@ function selectMedia(media) {
   $("#selectedSection").hidden = false;
   const container = $("#selectedCard"); container.replaceChildren();
   const image = document.createElement("img"); image.className = "selected-cover"; image.alt = "";
-  image.src = imageUrl(media.thumbnail); image.onerror = () => { image.style.display = "none"; };
+  const selectedThumbnail = media.thumbnail || (Array.isArray(media.thumbnails)
+    ? [...media.thumbnails].reverse().find((item) => item && imageUrl(item.url))?.url
+    : "");
+  if (imageUrl(selectedThumbnail)) image.src = imageUrl(selectedThumbnail);
+  else image.hidden = true;
+  image.onerror = () => { image.style.display = "none"; };
   const info = document.createElement("div"); info.className = "selected-info";
   const title = document.createElement("h3"); title.textContent = media.title || "Sem título";
   const meta = document.createElement("p");
@@ -253,10 +268,6 @@ function renderJob(job) {
   const button = $("#startDownload");
   let downloadButton = panel.querySelector(".download-ready-button");
   if (job.status === "completed") {
-    if (state.creatorUsername && state.creatorLoadedFor !== state.creatorUsername) {
-      state.creatorLoadedFor = state.creatorUsername;
-      loadCreatorVideos(true);
-    }
     button.disabled = false; button.textContent = "Processar novamente"; button.onclick = startDownload;
     if (!downloadButton) {
       downloadButton = document.createElement("button");
