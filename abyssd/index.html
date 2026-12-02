@@ -19,7 +19,6 @@
     </header>
 
     <section class="welcome-section" id="search">
-      <canvas class="abyssd-3d-scene" id="abyssd3d" aria-hidden="true"></canvas>
       <div class="welcome-left">
         <div class="welcome-copy-block">
           <div class="hero-image-frame" aria-label="Imagem de apresentação">
@@ -93,21 +92,6 @@
 <button class="music-toggle" id="musicToggle" type="button" aria-label="Reproduzir música" hidden>♫ Música</button>
 <div class="toast-region" id="toastRegion" aria-live="polite"></div>
 <script src="/static/js/app.js" defer></script>
-<script type="module">
-  // O ambiente usa CSS 3D leve e funciona também em telas sensíveis ao toque.
-  const startAbyssdRoom = () => import("/static/js/abyssd-3d.js").catch((error) => {
-    console.error("Não foi possível iniciar a sala 3D do Abyssd:", error);
-  });
-  const scheduleAbyssdRoom = () => {
-    if ("requestIdleCallback" in window) {
-      window.requestIdleCallback(startAbyssdRoom, { timeout: 1200 });
-    } else {
-      window.setTimeout(startAbyssdRoom, 350);
-    }
-  };
-  if (document.readyState === "complete") scheduleAbyssdRoom();
-  else window.addEventListener("load", scheduleAbyssdRoom, { once: true });
-</script>
 <script>
   const heroImage = document.getElementById("heroImage");
   heroImage.addEventListener("load", () => { heroImage.hidden = false; });
