@@ -78,7 +78,7 @@ function mediaCard(media) {
   channel.textContent = [media.uploader || "Canal desconhecido", platformNames[media.platform] || "Mídia"].join(" · ");
   const hint = document.createElement("span");
   hint.className = "result-preview-hint";
-  hint.textContent = media.platform === "soundcloud" ? "Clique para ouvir · Passe o mouse para ver a capa" : "Passe o mouse para prévia · Clique para assistir com som";
+  hint.textContent = media.platform === "soundcloud" ? "Passe o mouse para abrir o player · Clique para ouvir" : "Passe o mouse para prévia · Clique para assistir com som";
   const actions = document.createElement("div");
   actions.className = "media-card-actions";
   const preview = document.createElement("button");
@@ -93,7 +93,7 @@ function mediaCard(media) {
   card.append(title, channel, hint, actions);
   card.addEventListener("pointerenter", (event) => {
     if (event.pointerType === "touch") return;
-    if (media.platform !== "soundcloud") setResultPreview(card, media, false);
+    setResultPreview(card, media, false);
   });
   card.addEventListener("pointerleave", () => {
     if (!card.classList.contains("is-playing")) clearResultPreview(card);
@@ -106,7 +106,7 @@ function mediaCard(media) {
 }
 function clearResultPreview(card) {
   card.querySelector(".result-preview-frame")?.remove();
-  card.classList.remove("is-previewing");
+  card.classList.remove("is-previewing", "is-audio-preview");
 }
 function setResultPreview(card, media, withSound) {
   let embed;
@@ -126,6 +126,7 @@ function setResultPreview(card, media, withSound) {
   card.querySelector(".media-cover")?.append(frame);
   card.dataset.previewMode = withSound ? "sound" : "muted";
   card.classList.add("is-previewing"); card.classList.toggle("is-playing", withSound);
+  card.classList.toggle("is-audio-preview", media.platform === "soundcloud" && !withSound);
 }
 let resultsRotation = 0, resultsExpanded = false, resultsPaused = false;
 let resultsDragging = false, resultsDragX = 0, resultsAnimation = null, resultsLastFrame = 0;
