@@ -49,7 +49,120 @@ const front=new THREE.PointLight(0x2679d4,34,10,2);front.position.set(0,3.8,-5.4
 const left=new THREE.PointLight(0x123e75,17,8,2);left.position.set(-5.1,2.7,-1.8);scene.add(left);
 const right=new THREE.PointLight(0x174d87,12,7,2);right.position.set(5.1,2.2,1.2);scene.add(right);
 function strip(w,h,d,x,y,z){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat.glow);o.position.set(x,y,z);room.add(o);}
+
 strip(2.4,.018,.035,0,4.92,-5.86);strip(.025,1.7,.025,-5.86,2.7,-3.6);strip(.025,1.7,.025,5.86,2.7,3.6);
+// Painel físico de pesquisa: objeto 3D fixado na parede frontal.
+const searchPanel=new THREE.Group();
+searchPanel.position.set(0,2.18,-5.72);
+room.add(searchPanel);
+const panelFrame=new THREE.Mesh(
+  new THREE.BoxGeometry(3.85,2.25,.16),
+  new THREE.MeshStandardMaterial({color:0x101d2d,metalness:.72,roughness:.34,emissive:0x071a30,emissiveIntensity:.55})
+);
+searchPanel.add(panelFrame);
+const panelScreen=new THREE.Mesh(
+  new THREE.PlaneGeometry(3.62,2.02),
+  new THREE.MeshBasicMaterial({color:0x071421})
+);
+panelScreen.position.z=.087;
+searchPanel.add(panelScreen);
+const panelAccent=new THREE.Mesh(
+  new THREE.BoxGeometry(3.5,.018,.025),
+  new THREE.MeshBasicMaterial({color:0x318de0})
+);
+panelAccent.position.set(0,.94,.105);
+searchPanel.add(panelAccent);
+// Interface gráfica desenhada na textura do próprio objeto 3D.
+const panelCanvas=document.createElement("canvas");
+panelCanvas.width=1024;panelCanvas.height=576;
+const panelCtx=panelCanvas.getContext("2d");
+panelCtx.fillStyle="#071421";panelCtx.fillRect(0,0,1024,576);
+panelCtx.fillStyle="#68b4ff";panelCtx.font="700 22px Arial";panelCtx.fillText("ABYSSD  /  LINK INSPECTOR",58,78);
+panelCtx.fillStyle="#e3efff";panelCtx.font="600 48px Arial";panelCtx.fillText("CONSULTA DE CONTEÚDO",58,176);
+panelCtx.fillStyle="#8ba9c8";panelCtx.font="26px Arial";panelCtx.fillText("ANALISE LINKS PUBLICOS EM UM UNICO AMBIENTE",58,228);
+panelCtx.strokeStyle="#23486b";panelCtx.lineWidth=2;panelCtx.strokeRect(58,300,908,92);
+panelCtx.fillStyle="#9bb8d8";panelCtx.font="25px Arial";panelCtx.fillText("TOQUE PARA ABRIR O TERMINAL",86,357);
+panelCtx.fillStyle="#367fbd";panelCtx.fillRect(58,445,908,3);
+panelCtx.fillStyle="#6686a8";panelCtx.font="18px Arial";panelCtx.fillText("SYSTEM READY  /  ENVIRONMENT 001",58,493);
+const panelTexture=new THREE.CanvasTexture(panelCanvas);
+panelTexture.colorSpace=THREE.SRGBColorSpace;
+panelScreen.material=new THREE.MeshBasicMaterial({map:panelTexture});
+const panelHit=new THREE.Mesh(new THREE.PlaneGeometry(3.85,2.25),new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide}));
+panelHit.position.z=.11;panelHit.userData.interactive=true;searchPanel.add(panelHit);
+const raycaster=new THREE.Raycaster();
+const pointer=new THREE.Vector2();
+const terminal=document.querySelector("#terminalOverlay");
+const terminalClose=document.querySelector("#terminalClose");
+const terminalBack=document.querySelector("#terminalBack");
+const inspectForm=document.querySelector("#roomInspectForm");
+const inspectInput=document.querySelector("#roomInspectUrl");
+const inspectResult=document.querySelector("#roomInspectResult");
+const inspectSubmit=document.querySelector("#roomInspectSubmit");
+const homeCamera=new THREE.Vector3(0,1.68,4.5);
+const inspectCamera=new THREE.Vector3(0,2.18,-2.55);
+const panelLookAt=new THREE.Vector3(0,2.18,-5.72);
+let panelMode="closed";
+let cameraDestination=homeCamera.clone();
+let cameraLookTarget=new THREE.Vector3(0,1.68,-5.8);
+function openTerminal(){
+  if(panelMode!=="closed")return;
+  panelMode="opening";
+  cameraDestination=inspectCamera.clone();
+  cameraLookTarget=panelLookAt.clone();
+  terminal.classList.add("is-open");
+  terminal.setAttribute("aria-hidden","false");
+  hint.textContent="TERMINAL DE PESQUISA ABERTO";
+  setTimeout(()=>inspectInput?.focus({preventScroll:true}),280);
+}
+function closeTerminal(){
+  panelMode="closing";
+  cameraDestination=homeCamera.clone();
+  terminal.classList.remove("is-open");
+  terminal.setAttribute("aria-hidden","true");
+  cameraLookTarget.set(0,1.68,-5.8);
+  hint.textContent="USE OS CONTROLES PARA OBSERVAR A SALA E SEUS PAINÉIS";
+}
+panelHit.userData.onActivate=openTerminal;
+canvas.addEventListener("click",event=>{
+  if(panelMode!=="closed")return;
+  const rect=canvas.getBoundingClientRect();
+  pointer.x=((event.clientX-rect.left)/rect.width)*2-1;
+  pointer.y=-((event.clientY-rect.top)/rect.height)*2+1;
+  raycaster.setFromCamera(pointer,camera);
+  const hit=raycaster.intersectObject(panelHit,false)[0];
+  if(hit)openTerminal();
+});
+terminalClose?.addEventListener("click",closeTerminal);
+terminalBack?.addEventListener("click",closeTerminal);
+terminal?.addEventListener("click",event=>{if(event.target===terminal)closeTerminal();});
+document.addEventListener("keydown",event=>{if(event.key==="Escape"&&panelMode!=="closed")closeTerminal();});
+inspectForm?.addEventListener("submit",async event=>{
+  event.preventDefault();
+  const url=inspectInput.value.trim();
+  if(!url)return;
+  inspectSubmit.disabled=true;
+  inspectResult.textContent="CONSULTANDO CONTEÚDO...\nAGUARDE A RESPOSTA DO ABYSSD CORE.";
+  try{
+    const response=await fetch("/api/inspect",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url})});
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.error||"Não foi possível consultar esse link.");
+    const media=data.media||{};
+    const summary=[
+      "CONSULTA CONCLUÍDA",
+      "PLATAFORMA: "+(media.platform||"Não identificada"),
+      "TÍTULO: "+(media.title||media.description||"Sem título informado"),
+      "ITENS ENCONTRADOS: "+((data.items||[]).length),
+      "",
+      "A resposta foi recebida. A próxima etapa será conectar este resultado ao visualizador e às opções de download."
+    ];
+    inspectResult.textContent=summary.join("\n");
+  }catch(error){
+    inspectResult.textContent="FALHA NA CONSULTA\n"+(error.message||"Erro inesperado.");
+  }finally{
+    inspectSubmit.disabled=false;
+  }
+});
+
 // A câmera permanece fixa. Os controles alternam entre três pontos de visão.
 let yaw=0;
 let targetYaw=0;
@@ -69,10 +182,16 @@ viewButtons.forEach(button=>{
 });
 const clock=new THREE.Clock();
 function animate(){requestAnimationFrame(animate);clock.getDelta();
-  // Interpolação angular para movimentos suaves entre esquerda, centro e direita.
-  yaw+=(targetYaw-yaw)*0.085;
-  camera.position.set(0,1.68,4.5);
-  camera.rotation.set(0,yaw,0,"YXZ");
+  if(panelMode==="closed"){
+    yaw+=(targetYaw-yaw)*0.085;
+    camera.position.copy(homeCamera);
+    camera.rotation.set(0,yaw,0,"YXZ");
+  }else{
+    camera.position.lerp(cameraDestination,.085);
+    camera.lookAt(cameraLookTarget);
+    if(panelMode==="opening"&&camera.position.distanceTo(inspectCamera)<.045)panelMode="open";
+    if(panelMode==="closing"&&camera.position.distanceTo(homeCamera)<.045){panelMode="closed";yaw=targetYaw;camera.position.copy(homeCamera);camera.rotation.set(0,yaw,0,"YXZ");}
+  }
   renderer.render(scene,camera);
 }
 animate();
