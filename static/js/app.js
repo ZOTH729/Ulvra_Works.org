@@ -17,7 +17,7 @@ function icon(name) {
   return svg;
 }
 
-const state = { selected: null, pollTimer: null, preview: null };
+const state = { selected: null, pollTimer: null, preview: null, creatorUsername: null, creatorProfileUrl: null, creatorAvatar: null, creatorNextStart: null, creatorLoadedFor: null, creatorLoading: false };
 
 function toast(message) {
   const node = document.createElement("div");
@@ -135,6 +135,13 @@ $("#inspectButton").addEventListener("click", async () => {
   button.disabled = true; button.textContent = "Analisando...";
   try {
     const data = await api("/api/inspect", { method: "POST", body: JSON.stringify({ url }) });
+    state.creatorUsername = data.media.creator_username || null;
+    state.creatorProfileUrl = data.media.creator_profile_url || null;
+    state.creatorAvatar = data.media.creator_avatar || null;
+    state.creatorNextStart = null;
+    state.creatorLoadedFor = null;
+    $("#creatorSection").hidden = true;
+    $("#creatorVideos").replaceChildren();
     selectMedia(data.media);
   } catch (error) { toast(error.message); }
   finally { button.disabled = false; button.textContent = "Analisar link"; }
@@ -186,6 +193,7 @@ $("#closePreview").addEventListener("click", () => {
 
 function selectMedia(media) {
   state.selected = media;
+  if (media.creator_username) state.creatorUsername = media.creator_username;
   $("#selectedSection").hidden = false;
   const container = $("#selectedCard"); container.replaceChildren();
   const image = document.createElement("img"); image.className = "selected-cover"; image.alt = "";
@@ -245,6 +253,10 @@ function renderJob(job) {
   const button = $("#startDownload");
   let downloadButton = panel.querySelector(".download-ready-button");
   if (job.status === "completed") {
+    if (state.creatorUsername && state.creatorLoadedFor !== state.creatorUsername) {
+      state.creatorLoadedFor = state.creatorUsername;
+      loadCreatorVideos(true);
+    }
     button.disabled = false; button.textContent = "Processar novamente"; button.onclick = startDownload;
     if (!downloadButton) {
       downloadButton = document.createElement("button");
@@ -277,6 +289,103 @@ function pollJob(id) {
   };
   poll(); state.pollTimer = setInterval(poll, 1400);
 }
+function creatorVideoCard(media) {
+  const card = document.createElement("article");
+  card.className = "creator-video-card";
+  card.append(makeCover(media, "creator-video-cover"));
+
+  const title = document.createElement("h3");
+  title.textContent = media.title || "Vídeo do TikTok";
+  const meta = document.createElement("p");
+  meta.textContent = [media.uploader || "TikTok", duration(media.duration)].filter(Boolean).join(" · ");
+
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "prepare-button creator-download-button";
+  button.append(icon("download"), document.createTextNode("Baixar vídeo"));
+  button.addEventListener("click", () => {
+    selectMedia({
+      ...media,
+      creator_username: state.creatorUsername
+    });
+  });
+
+  card.append(title, meta, button);
+  return card;
+}
+
+async function loadCreatorVideos(reset = false) {
+  if (!state.creatorUsername || state.creatorLoading) return;
+  const section = $("#creatorSection");
+  const list = $("#creatorVideos");
+  const moreButton = $("#creatorLoadMore");
+  const start = reset ? 1 : (state.creatorNextStart || 1);
+
+  state.creatorLoading = true;
+  section.hidden = false;
+  moreButton.disabled = true;
+  moreButton.textContent = "Carregando...";
+  if (reset) {
+    list.replaceChildren();
+    list.append(emptyState("Buscando vídeos do criador", "Consultando os vídeos públicos disponíveis."));
+  }
+
+  try {
+    const params = new URLSearchParams({
+      username: state.creatorUsername,
+      start: String(start),
+      limit: "12"
+    });
+    const data = await api("/api/creator-videos?" + params.toString());
+    const creator = data.creator || {};
+    const profileUrl = creator.profile_url || state.creatorProfileUrl;
+
+    $("#creatorName").textContent = creator.name || ("@" + state.creatorUsername);
+    $("#creatorUsername").textContent = "@" + state.creatorUsername;
+    const profileLink = $("#creatorProfileLink");
+    if (profileUrl && /^https:\/\/www\.tiktok\.com\/@[A-Za-z0-9._]+$/i.test(profileUrl)) {
+      profileLink.href = profileUrl;
+      profileLink.hidden = false;
+    } else {
+      profileLink.hidden = true;
+    }
+
+    const avatar = $("#creatorAvatar");
+    const avatarUrl = imageUrl(creator.avatar || state.creatorAvatar);
+    if (avatarUrl) {
+      avatar.src = avatarUrl;
+      avatar.hidden = false;
+      avatar.onerror = () => { avatar.hidden = true; };
+    } else {
+      avatar.hidden = true;
+    }
+
+    if (reset) list.replaceChildren();
+    const videos = (data.videos || []).filter((item) => !state.selected || String(item.id) !== String(state.selected.id));
+    if (!videos.length && reset) {
+      list.append(emptyState("Nenhum vídeo encontrado", "Esse perfil não retornou outros vídeos públicos."));
+    } else {
+      videos.forEach((item) => {
+        item.creator_username = state.creatorUsername;
+        list.append(creatorVideoCard(item));
+      });
+    }
+    state.creatorNextStart = data.next_start || null;
+    moreButton.hidden = !state.creatorNextStart;
+    if (reset) section.scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (error) {
+    if (reset) list.replaceChildren(emptyState("Não foi possível carregar o perfil", error.message));
+    toast(error.message);
+    moreButton.hidden = true;
+  } finally {
+    state.creatorLoading = false;
+    moreButton.disabled = false;
+    moreButton.textContent = "Carregar mais vídeos";
+  }
+}
+
+$("#creatorLoadMore").addEventListener("click", () => loadCreatorVideos(false));
+
 function setTheme(theme) {
   document.documentElement.dataset.theme = theme;
   const toggle = $("#themeToggle");
