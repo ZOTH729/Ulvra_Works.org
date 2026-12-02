@@ -610,16 +610,61 @@ def api_link_collection():
 @app.get("/api/creator-videos")
 def api_creator_videos():
     username = (request.args.get("username") or "").strip()
+    profile_url = (request.args.get("profile_url") or "").strip()
     try:
         start = int(request.args.get("start", "1"))
         limit = int(request.args.get("limit", "12"))
         if start < 1 or limit < 1 or limit > 24:
             raise ValueError("Paginação inválida.")
+
+        if profile_url:
+            profile_url = validate_media_url(profile_url)
+            parsed = urlsplit(profile_url)
+            host = (parsed.hostname or "").lower().removeprefix("www.")
+            platform = (
+                "youtube" if host in ("youtube.com", "m.youtube.com", "music.youtube.com")
+                else "soundcloud" if host == "soundcloud.com" or host.endswith(".soundcloud.com")
+                else "tiktok" if host.endswith("tiktok.com")
+                else "instagram" if host in ("instagram.com", "m.instagram.com")
+                else "unknown"
+            )
+            if platform == "tiktok":
+                match = re.search(r"tiktok\.com/@([A-Za-z0-9._]{2,30})", profile_url, re.I)
+                if not match:
+                    raise ValueError("Perfil TikTok inválido.")
+                return jsonify(list_creator_videos(match.group(1), start=start, limit=limit))
+            if platform in ("youtube", "soundcloud"):
+                videos = list_media_from_url(profile_url, limit=limit, start=start)
+                creator_name = videos[0].get("uploader") if videos else parsed.path.strip("/").split("/")[0]
+                return jsonify({
+                    "creator": {
+                        "username": parsed.path.strip("/").split("/")[0],
+                        "name": creator_name or "Criador",
+                        "profile_url": profile_url,
+                        "avatar": None,
+                    },
+                    "videos": videos,
+                    "next_start": start + len(videos) if len(videos) == limit else None,
+                })
+            if platform == "instagram":
+                return jsonify({
+                    "creator": {
+                        "username": parsed.path.strip("/").split("/")[0],
+                        "name": username or parsed.path.strip("/").split("/")[0] or "Criador",
+                        "profile_url": profile_url,
+                        "avatar": None,
+                    },
+                    "videos": [],
+                    "next_start": None,
+                    "message": "O Instagram não forneceu uma listagem pública de vídeos para este perfil. Você ainda pode abrir o perfil original.",
+                })
+            raise ValueError("Plataforma de criador não compatível.")
+
         return jsonify(list_creator_videos(username, start=start, limit=limit))
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     except Exception:
-        app.logger.exception("Falha ao consultar vídeos do criador TikTok")
+        app.logger.exception("Falha ao consultar vídeos do criador")
         return jsonify({"error": "Não foi possível carregar os vídeos públicos desse perfil."}), 502
 
 
