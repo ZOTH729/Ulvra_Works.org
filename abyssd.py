@@ -16,7 +16,9 @@ import sys
 import threading
 import time
 from pathlib import Path
-from urllib.parse import urlsplit, urlencode
+from html import unescape
+from html.parser import HTMLParser
+from urllib.parse import urlsplit, urlencode, parse_qs, urljoin
 from urllib.request import Request, urlopen
 from xml.etree import ElementTree
 
@@ -648,41 +650,104 @@ def search_media(query: str, limit: int = 12, platform: str = "all") -> list[dic
     return results[:max(1, min(limit, 20))]
 
 def search_tiktok_videos(query: str, limit: int = 12) -> list[dict]:
-    """Pesquisa vídeos públicos do TikTok indexados pelo Bing RSS.
+    """Pesquisa vídeos públicos do TikTok em mecanismos de busca.
 
     Não usa API privada do TikTok. A cobertura depende da indexação pública
-    do mecanismo de busca e pode variar entre consultas.
+    dos mecanismos e pode variar entre consultas.
     """
     query = (query or "").strip()
     if len(query) < 2 or len(query) > 160:
         raise ValueError("A pesquisa deve ter entre 2 e 160 caracteres.")
     limit = max(1, min(int(limit), 12))
-
     search_query = f"site:tiktok.com {query}"
-    params = urlencode({"q": search_query, "format": "rss", "mkt": "pt-BR"})
-    request = Request(
-        f"https://www.bing.com/search?{params}",
-        headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/126 Safari/537.36",
-                 "Accept": "application/rss+xml, application/xml, text/xml"},
-    )
-    with urlopen(request, timeout=15) as response:
-        feed = ElementTree.fromstring(response.read())
-
     candidates = []
     seen = set()
-    for item in feed.findall(".//item"):
-        link = (item.findtext("link") or "").strip()
-        title = (item.findtext("title") or "Vídeo do TikTok").strip()
-        parsed = urlsplit(link)
+    errors = []
+
+    def add_candidate(raw_url: str, title: str = "Vídeo do TikTok"):
+        raw_url = unescape((raw_url or "").strip())
+        if not raw_url:
+            return
+        parsed = urlsplit(urljoin("https://www.tiktok.com", raw_url))
         host = (parsed.hostname or "").lower().rstrip(".")
+        if host in ("duckduckgo.com", "www.duckduckgo.com"):
+            target = parse_qs(parsed.query).get("uddg", [""])[0]
+            parsed = urlsplit(unescape(target))
+            host = (parsed.hostname or "").lower().rstrip(".")
+        if host not in ("tiktok.com", "www.tiktok.com", "m.tiktok.com"):
+            return
         match = re.search(r"/@([A-Za-z0-9._]{2,30})/video/(\d{8,25})", parsed.path)
-        if (host not in ("tiktok.com", "www.tiktok.com") or not match
-                or link in seen):
-            continue
-        seen.add(link)
-        candidates.append((link, title, match.group(1), match.group(2)))
-        if len(candidates) >= limit:
-            break
+        if not match:
+            return
+        canonical = f"https://www.tiktok.com/@{match.group(1)}/video/{match.group(2)}"
+        if canonical in seen:
+            return
+        seen.add(canonical)
+        candidates.append((canonical, title or "Vídeo do TikTok",
+                           match.group(1), match.group(2)))
+
+    # Primeiro tenta o RSS do Bing. Se vier vazio ou falhar, usa o HTML
+    # público do DuckDuckGo como segunda fonte.
+    try:
+        params = urlencode({"q": search_query, "format": "rss", "mkt": "pt-BR"})
+        request = Request(
+            f"https://www.bing.com/search?{params}",
+            headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/126 Safari/537.36",
+                     "Accept": "application/rss+xml, application/xml, text/xml"},
+        )
+        with urlopen(request, timeout=15) as response:
+            feed = ElementTree.fromstring(response.read())
+        for item in feed.findall(".//item"):
+            add_candidate(item.findtext("link"), item.findtext("title"))
+            if len(candidates) >= limit:
+                break
+    except Exception as exc:
+        errors.append(f"Bing: {type(exc).__name__}: {exc}")
+
+    if len(candidates) < limit:
+        class SearchLinks(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.links = []
+                self.current = None
+
+            def handle_starttag(self, tag, attrs):
+                if tag != "a":
+                    return
+                attrs = dict(attrs)
+                classes = attrs.get("class", "").split()
+                if "result__a" in classes and attrs.get("href"):
+                    self.current = [attrs["href"], ""]
+
+            def handle_data(self, data):
+                if self.current is not None:
+                    self.current[1] += data
+
+            def handle_endtag(self, tag):
+                if tag == "a" and self.current is not None:
+                    self.links.append(tuple(self.current))
+                    self.current = None
+
+        try:
+            params = urlencode({"q": search_query, "kl": "br-pt"})
+            request = Request(
+                f"https://html.duckduckgo.com/html/?{params}",
+                headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/126 Safari/537.36",
+                         "Accept": "text/html"},
+            )
+            with urlopen(request, timeout=15) as response:
+                page = response.read().decode("utf-8", errors="replace")
+            parser = SearchLinks()
+            parser.feed(page)
+            for link, title in parser.links:
+                add_candidate(link, title)
+                if len(candidates) >= limit:
+                    break
+        except Exception as exc:
+            errors.append(f"DuckDuckGo: {type(exc).__name__}: {exc}")
+
+    if not candidates and errors:
+        raise RuntimeError("Falha nas fontes de pesquisa: " + " | ".join(errors))
 
     from yt_dlp import YoutubeDL
     results = []
@@ -692,9 +757,9 @@ def search_tiktok_videos(query: str, limit: int = 12) -> list[dict]:
         "remote_components": ["ejs:github"],
     }
     with YoutubeDL(opts) as ydl:
-        for link, rss_title, username, video_id in candidates:
+        for link, search_title, username, video_id in candidates:
             item = {
-                "id": video_id, "title": rss_title, "url": link,
+                "id": video_id, "title": search_title, "url": link,
                 "thumbnail": None, "duration": None, "uploader": f"@{username}",
                 "creator_username": username,
                 "creator_profile_url": f"https://www.tiktok.com/@{username}",
@@ -710,10 +775,10 @@ def search_tiktok_videos(query: str, limit: int = 12) -> list[dict]:
                         "uploader": info.get("uploader") or info.get("channel") or item["uploader"],
                     })
             except Exception:
+                # O resultado da pesquisa continua válido mesmo sem metadados.
                 pass
             results.append(item)
     return results
-
 
 def inspect_media(url: str) -> dict:
     """Obtém metadados e resoluções disponíveis de uma URL individual."""
