@@ -715,12 +715,14 @@ def list_creator_videos(username: str, start: int = 1, limit: int = 12) -> dict:
         if not item:
             continue
         video_id = str(item.get("id") or "").strip()
-        page_url = item.get("webpage_url") or item.get("original_url") or item.get("url")
-        if not page_url or not str(page_url).startswith(("https://", "http://")):
+        page_url = str(item.get("webpage_url") or item.get("original_url") or item.get("url") or "")
+        if not page_url.startswith(("https://", "http://")):
             if not video_id:
                 continue
             page_url = f"https://www.tiktok.com/@{username}/video/{video_id}"
-        if "tiktok.com/" not in page_url.lower() or not video_id:
+        parsed_url = urlsplit(page_url)
+        host = (parsed_url.hostname or "").lower().rstrip(".")
+        if (host != "tiktok.com" and not host.endswith(".tiktok.com")) or not video_id:
             continue
         videos.append({
             "id": video_id,
