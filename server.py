@@ -11,6 +11,7 @@ import time
 import json
 import hmac
 import hashlib
+import urllib.request
 import warnings
 from functools import wraps
 
@@ -57,6 +58,102 @@ jobs = {}
 jobs_lock = threading.RLock()
 ERASED_MODEL_LOCK = threading.Lock()
 ERASED_MODEL_SESSION = None
+ERASED_UPSCALE_LOCK = threading.Lock()
+ERASED_UPSCALE_SESSION = None
+ERASED_UPSCALE_MODEL_DIR = INSTANCE_ROOT / "models"
+ERASED_UPSCALE_MODEL_PATH = ERASED_UPSCALE_MODEL_DIR / "real-esrgan-x4plus.onnx"
+ERASED_UPSCALE_MODEL_URL = "https://huggingface.co/skillsafe-ai/realesrgan-x4plus/resolve/main/model.onnx"
+ERASED_UPSCALE_MODEL_SHA256 = "4851ec156207d271f5328605d0582eeb851e656227da8aca093ced9e60789291"
+
+
+def load_erased_upscale_session():
+    """Baixa uma única vez e mantém o Real-ESRGAN carregado no servidor."""
+    global ERASED_UPSCALE_SESSION
+    if ERASED_UPSCALE_SESSION is not None:
+        return ERASED_UPSCALE_SESSION
+
+    ERASED_UPSCALE_MODEL_DIR.mkdir(parents=True, exist_ok=True)
+    if not ERASED_UPSCALE_MODEL_PATH.is_file():
+        temporary_path = ERASED_UPSCALE_MODEL_PATH.with_suffix(".onnx.downloading")
+        try:
+            request_model = urllib.request.Request(
+                ERASED_UPSCALE_MODEL_URL,
+                headers={"User-Agent": "ULVRA-Erased/1.0"},
+            )
+            digest = hashlib.sha256()
+            with urllib.request.urlopen(request_model, timeout=120) as response, temporary_path.open("wb") as output:
+                while True:
+                    chunk = response.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    digest.update(chunk)
+                    output.write(chunk)
+            if digest.hexdigest() != ERASED_UPSCALE_MODEL_SHA256:
+                raise ValueError("A verificação de integridade do modelo Real-ESRGAN falhou.")
+            os.replace(temporary_path, ERASED_UPSCALE_MODEL_PATH)
+        except Exception:
+            temporary_path.unlink(missing_ok=True)
+            raise
+
+    actual_digest = hashlib.sha256(ERASED_UPSCALE_MODEL_PATH.read_bytes()).hexdigest()
+    if actual_digest != ERASED_UPSCALE_MODEL_SHA256:
+        ERASED_UPSCALE_MODEL_PATH.unlink(missing_ok=True)
+        raise ValueError("O arquivo local do modelo Real-ESRGAN está corrompido.")
+
+    import onnxruntime as ort
+
+    options = ort.SessionOptions()
+    options.intra_op_num_threads = max(1, min(os.cpu_count() or 1, 2))
+    options.inter_op_num_threads = 1
+    options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+    ERASED_UPSCALE_SESSION = ort.InferenceSession(
+        str(ERASED_UPSCALE_MODEL_PATH),
+        sess_options=options,
+        providers=["CPUExecutionProvider"],
+    )
+    return ERASED_UPSCALE_SESSION
+
+
+def upscale_erased_image(image, scale, session):
+    """Executa Real-ESRGAN em blocos para limitar o pico de memória."""
+    import numpy as np
+
+    rgb = image.convert("RGB")
+    width, height = rgb.size
+    source = np.asarray(rgb, dtype=np.uint8)
+    output = np.empty((height * 4, width * 4, 3), dtype=np.uint8)
+    input_name = session.get_inputs()[0].name
+    output_name = session.get_outputs()[0].name
+    tile_size = 128
+    overlap = 16
+
+    for top in range(0, height, tile_size):
+        bottom = min(top + tile_size, height)
+        ext_top = max(0, top - overlap)
+        ext_bottom = min(height, bottom + overlap)
+        for left in range(0, width, tile_size):
+            right = min(left + tile_size, width)
+            ext_left = max(0, left - overlap)
+            ext_right = min(width, right + overlap)
+            tile = source[ext_top:ext_bottom, ext_left:ext_right]
+            tensor = np.transpose(tile.astype(np.float32) / 255.0, (2, 0, 1))[None, ...]
+            predicted = session.run([output_name], {input_name: tensor})[0][0]
+            predicted = np.clip(np.transpose(predicted, (1, 2, 0)), 0.0, 1.0)
+            crop_top = (top - ext_top) * 4
+            crop_bottom = crop_top + (bottom - top) * 4
+            crop_left = (left - ext_left) * 4
+            crop_right = crop_left + (right - left) * 4
+            output[top * 4:bottom * 4, left * 4:right * 4] = (
+                predicted[crop_top:crop_bottom, crop_left:crop_right] * 255.0
+            ).round().astype(np.uint8)
+
+    result = Image.fromarray(output, mode="RGB")
+    if "A" in image.getbands():
+        alpha = image.getchannel("A").resize((width * 4, height * 4), Image.Resampling.LANCZOS)
+        result.putalpha(alpha)
+    if scale == 2:
+        result = result.resize((width * 2, height * 2), Image.Resampling.LANCZOS)
+    return result
 
 
 
@@ -248,6 +345,59 @@ def erased_remove_background():
     except Exception:
         app.logger.exception("Falha na remoção de fundo")
         return jsonify({"error": "Não foi possível remover o fundo desta imagem. Tente outra imagem."}), 500
+
+
+@app.post("/api/erased/upscale")
+def erased_upscale_image():
+    upload = request.files.get("image")
+    if not upload or not upload.filename:
+        return jsonify({"error": "Selecione uma imagem para continuar."}), 400
+
+    try:
+        scale = int(request.form.get("scale", "2"))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Ampliação inválida. Escolha 2x ou 4x."}), 400
+    if scale not in (2, 4):
+        return jsonify({"error": "Ampliação inválida. Escolha 2x ou 4x."}), 400
+
+    image_data = upload.stream.read(15 * 1024 * 1024 + 1)
+    if not image_data:
+        return jsonify({"error": "O arquivo enviado está vazio."}), 400
+    if len(image_data) > 15 * 1024 * 1024:
+        return jsonify({"error": "A imagem ultrapassa o limite de 15 MB."}), 413
+
+    try:
+        with Image.open(BytesIO(image_data)) as source:
+            source.load()
+            image = ImageOps.exif_transpose(source)
+            image_format = source.format
+        if image_format not in ("PNG", "JPEG", "WEBP"):
+            return jsonify({"error": "Formato não aceito. Envie PNG, JPG ou WEBP."}), 400
+        width, height = image.size
+        if width * height > 2_000_000:
+            return jsonify({"error": "Para melhorar a imagem, o limite é de 2 megapixels por arquivo."}), 400
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError, Image.DecompressionBombWarning):
+        return jsonify({"error": "O arquivo enviado não é uma imagem válida."}), 400
+
+    try:
+        with ERASED_UPSCALE_LOCK:
+            session_model = load_erased_upscale_session()
+            result_image = upscale_erased_image(image, scale, session_model)
+        output = BytesIO()
+        result_image.save(output, format="PNG", optimize=True)
+        output.seek(0)
+        response = send_file(
+            output, mimetype="image/png", as_attachment=True,
+            download_name=f"imagem-melhorada-{scale}x.png",
+        )
+        response.headers["Cache-Control"] = "no-store"
+        return response
+    except ImportError:
+        app.logger.exception("ONNX Runtime indisponível para o Real-ESRGAN")
+        return jsonify({"error": "O ONNX Runtime não está disponível no servidor."}), 503
+    except Exception:
+        app.logger.exception("Falha ao melhorar a qualidade da imagem")
+        return jsonify({"error": "Não foi possível melhorar esta imagem. Tente uma imagem menor."}), 500
 
 
 @app.get("/api/erased/health")
