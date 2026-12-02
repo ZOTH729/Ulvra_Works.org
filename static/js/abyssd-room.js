@@ -87,7 +87,124 @@ panelCtx.fillStyle="#6686a8";panelCtx.font="18px Arial";panelCtx.fillText("SYSTE
 const panelTexture=new THREE.CanvasTexture(panelCanvas);
 panelTexture.colorSpace=THREE.SRGBColorSpace;
 panelScreen.material=new THREE.MeshBasicMaterial({map:panelTexture});
-const panelHit=new THREE.Mesh(new THREE.PlaneGeometry(3.85,2.25),new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide}));
+
+const carouselFrame=new THREE.Group();
+carouselFrame.position.set(5.72,2.28,0);
+carouselFrame.rotation.y=-Math.PI/2;
+room.add(carouselFrame);
+const carouselShell=new THREE.Mesh(
+  new THREE.BoxGeometry(4.15,2.75,.17),
+  new THREE.MeshStandardMaterial({color:0x101d2d,metalness:.72,roughness:.36,emissive:0x071a30,emissiveIntensity:.5})
+);
+carouselFrame.add(carouselShell);
+const carouselSurface=new THREE.Mesh(
+  new THREE.PlaneGeometry(3.94,2.54),
+  new THREE.MeshBasicMaterial({color:0x071421})
+);
+carouselSurface.position.z=.091;
+carouselFrame.add(carouselSurface);
+const carouselHeaderCanvas=document.createElement("canvas");
+carouselHeaderCanvas.width=1024;carouselHeaderCanvas.height=660;
+const carouselHeaderCtx=carouselHeaderCanvas.getContext("2d");
+function drawCarouselHeader(count=0){
+  const c=carouselHeaderCtx;
+  c.clearRect(0,0,1024,660);
+  c.fillStyle="#071421";c.fillRect(0,0,1024,660);
+  c.fillStyle="#68b4ff";c.font="700 25px Arial";c.fillText("ABYSSD  /  MEDIA CAROUSEL",54,65);
+  c.fillStyle="#e3efff";c.font="600 43px Arial";c.fillText("RESULTADOS ENCONTRADOS",54,132);
+  c.fillStyle="#8ba9c8";c.font="25px Arial";c.fillText(count?String(count).padStart(2,"0")+" ITENS DISPONÍVEIS":"AGUARDANDO CONSULTA",56,178);
+  c.strokeStyle="#23486b";c.lineWidth=2;c.strokeRect(54,215,916,2);
+  c.fillStyle="#6686a8";c.font="18px Arial";c.fillText("SELECIONE UM ITEM PARA EXAMINAR",54,625);
+}
+drawCarouselHeader();
+const carouselTexture=new THREE.CanvasTexture(carouselHeaderCanvas);
+carouselTexture.colorSpace=THREE.SRGBColorSpace;
+carouselSurface.material=new THREE.MeshBasicMaterial({map:carouselTexture});
+const carouselHit=new THREE.Mesh(new THREE.PlaneGeometry(4.15,2.75),new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide}));
+carouselHit.position.z=.115;carouselFrame.add(carouselHit);
+const carouselCards=new THREE.Group();carouselCards.position.set(0,-.02,.13);carouselFrame.add(carouselCards);
+const carouselTargets=[];
+let carouselItems=[];
+let selectedCarouselItem=null;
+function makeCardTexture(item,index){
+  const c=document.createElement("canvas");c.width=420;c.height=520;
+  const g=c.getContext("2d");
+  g.fillStyle="#0b1b2c";g.fillRect(0,0,420,520);
+  g.fillStyle="#153656";g.fillRect(0,0,420,310);
+  g.fillStyle="#6eb8ff";g.font="700 22px Arial";g.fillText("ABYSSD / "+String(index+1).padStart(2,"0"),22,42);
+  g.fillStyle="#dcecff";g.font="600 25px Arial";
+  const title=String(item.title||item.description||item.name||"Conteúdo sem título");
+  const words=title.split(/\s+/);let line="",y=365,lines=0;
+  for(const word of words){const next=line?line+" "+word:word;if(g.measureText(next).width>370){g.fillText(line,22,y);line=word;y+=34;lines++;if(lines>=3)break;}else line=next;}
+  if(line&&lines<4)g.fillText(line.slice(0,34),22,y);
+  g.fillStyle="#79a4ce";g.font="19px Arial";g.fillText(String(item.platform||"MEDIA").toUpperCase(),22,480);
+  const texture=new THREE.CanvasTexture(c);texture.colorSpace=THREE.SRGBColorSpace;
+  const thumb=item.thumbnail||item.thumbnail_url||item.thumbnailUrl||item.image||item.cover;
+  if(thumb){
+    new THREE.TextureLoader().load(thumb,loaded=>{
+      loaded.colorSpace=THREE.SRGBColorSpace;
+      g.drawImage(loaded.image,0,0,420,310);
+      g.fillStyle="rgba(4,12,22,.72)";g.fillRect(0,0,420,65);
+      g.fillStyle="#8fc5ff";g.font="700 22px Arial";g.fillText("ABYSSD / "+String(index+1).padStart(2,"0"),22,42);
+      texture.needsUpdate=true;
+    },undefined,error=>console.warn("[Abyssd] Miniatura indisponível:",error));
+  }
+  return texture;
+}
+function clearCarousel(){
+  while(carouselCards.children.length){
+    const child=carouselCards.children.pop();
+    child.geometry?.dispose();
+    if(Array.isArray(child.material))child.material.forEach(m=>m.dispose());else child.material?.dispose();
+  }
+  carouselTargets.length=0;
+}
+function populateCarousel(items){
+  carouselItems=Array.isArray(items)?items:[];
+  clearCarousel();
+  drawCarouselHeader(carouselItems.length);
+  carouselTexture.needsUpdate=true;
+  const visible=carouselItems.slice(0,3);
+  visible.forEach((item,index)=>{
+    const card=new THREE.Group();
+    const x=(index-1)*1.19;
+    card.position.set(x,-.22,.04);
+    const plane=new THREE.Mesh(
+      new THREE.PlaneGeometry(1.02,1.35),
+      new THREE.MeshBasicMaterial({map:makeCardTexture(item,index)})
+    );
+    card.add(plane);
+    const border=new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.PlaneGeometry(1.05,1.38)),
+      new THREE.LineBasicMaterial({color:0x438fce})
+    );
+    border.position.z=.008;card.add(border);
+    const hit=new THREE.Mesh(new THREE.PlaneGeometry(1.08,1.42),new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide}));
+    hit.position.z=.015;hit.userData.carouselIndex=index;card.add(hit);
+    carouselCards.add(card);carouselTargets.push(hit);
+  });
+  if(carouselItems.length>3){
+    // Indicador de continuação: a consulta já fornece até 12 resultados; o painel exibe os três primeiros.
+    console.info("[Abyssd] "+carouselItems.length+" resultados recebidos; primeira página visual com 3 itens.");
+  }
+}
+function selectCarouselItem(index){
+  const item=carouselItems[index];
+  if(!item)return;
+  selectedCarouselItem=item;
+  const title=item.title||item.description||item.name||"Conteúdo sem título";
+  inspectResult.textContent=[
+    "ITEM SELECIONADO · "+String(index+1).padStart(2,"0"),
+    "TÍTULO: "+title,
+    "PLATAFORMA: "+(item.platform||"Não identificada"),
+    "CRIADOR: "+(item.uploader||item.creator||"Não informado"),
+    "DURAÇÃO: "+(item.duration_string||item.duration||"Não informada"),
+    "",
+    "O item foi selecionado no carrossel lateral."
+  ].join("\n");
+  openTerminal();
+}
+
 panelHit.position.z=.11;panelHit.userData.interactive=true;searchPanel.add(panelHit);
 const raycaster=new THREE.Raycaster();
 const pointer=new THREE.Vector2();
@@ -129,6 +246,10 @@ canvas.addEventListener("click",event=>{
   pointer.x=((event.clientX-rect.left)/rect.width)*2-1;
   pointer.y=-((event.clientY-rect.top)/rect.height)*2+1;
   raycaster.setFromCamera(pointer,camera);
+  if(targetYaw<-.55){
+    const cardHit=raycaster.intersectObjects(carouselTargets,false)[0];
+    if(cardHit){selectCarouselItem(cardHit.object.userData.carouselIndex);return;}
+  }
   const hit=raycaster.intersectObject(panelHit,false)[0];
   if(hit)openTerminal();
 });
@@ -147,15 +268,18 @@ inspectForm?.addEventListener("submit",async event=>{
     const data=await response.json();
     if(!response.ok)throw new Error(data.error||"Não foi possível consultar esse link.");
     const media=data.media||{};
+    const items=Array.isArray(data.items)?data.items:[];
+    populateCarousel(items.length?items:[media]);
     const summary=[
       "CONSULTA CONCLUÍDA",
       "PLATAFORMA: "+(media.platform||"Não identificada"),
       "TÍTULO: "+(media.title||media.description||"Sem título informado"),
-      "ITENS ENCONTRADOS: "+((data.items||[]).length),
+      "ITENS ENCONTRADOS: "+items.length,
       "",
-      "A resposta foi recebida. A próxima etapa será conectar este resultado ao visualizador e às opções de download."
+      items.length?"RESULTADOS CARREGADOS NO CARROSSEL DA PAREDE DIREITA.":"NENHUM ITEM DE COLEÇÃO RETORNADO."
     ];
     inspectResult.textContent=summary.join("\n");
+    if(items.length){hint.textContent="RESULTADOS CARREGADOS · SELECIONE DIREITA PARA VISUALIZAR";}
   }catch(error){
     inspectResult.textContent="FALHA NA CONSULTA\n"+(error.message||"Erro inesperado.");
   }finally{
@@ -167,7 +291,7 @@ inspectForm?.addEventListener("submit",async event=>{
 let yaw=0;
 let targetYaw=0;
 const viewButtons=[...document.querySelectorAll("[data-view]")];
-const viewAngles={left:0.78,center:0,right:-0.78};
+const viewAngles={left:0.78,center:0,right:-0.92};
 viewButtons.forEach(button=>{
   button.addEventListener("click",()=>{
     const view=button.dataset.view;
