@@ -21,7 +21,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from flask import Flask, jsonify, request, send_file, send_from_directory, session
-from abyssd import download_media, inspect_media, list_creator_videos, search_media, search_tiktok_videos
+from abyssd import download_media, inspect_media, list_creator_videos, list_media_from_url, search_media, search_tiktok_videos
 
 ROOT = Path(__file__).resolve().parent
 TEMP_ROOT = ROOT / "downloads" / "temp"
@@ -551,6 +551,21 @@ def api_inspect():
     except Exception:
         app.logger.exception("Falha ao consultar URL")
         return jsonify({"error": "Não foi possível consultar esse conteúdo."}), 502
+
+
+
+@app.post("/api/link-collection")
+def api_link_collection():
+    data = request.get_json(silent=True) or {}
+    try:
+        url = validate_media_url(data.get("url", ""))
+        items = list_media_from_url(url, limit=12)
+        return jsonify({"items": items, "count": len(items)})
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    except Exception:
+        app.logger.exception("Falha ao consultar coleção da URL")
+        return jsonify({"error": "Não foi possível carregar os itens desse perfil ou playlist."}), 502
 
 
 @app.get("/api/creator-videos")
