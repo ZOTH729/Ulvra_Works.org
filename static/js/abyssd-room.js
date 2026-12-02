@@ -125,7 +125,23 @@ carouselHit.position.z=.115;carouselFrame.add(carouselHit);
 const carouselCards=new THREE.Group();carouselCards.position.set(0,-.02,.13);carouselFrame.add(carouselCards);
 const carouselTargets=[];
 let carouselItems=[];
+let carouselPage=0;
 let selectedCarouselItem=null;
+function makeCarouselArrow(label,x){
+  const group=new THREE.Group();group.position.set(x,-1.08,.17);carouselFrame.add(group);
+  const face=new THREE.Mesh(new THREE.BoxGeometry(.34,.25,.035),new THREE.MeshBasicMaterial({color:0x15385a}));
+  group.add(face);
+  const hit=new THREE.Mesh(new THREE.BoxGeometry(.42,.32,.08),new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));
+  hit.userData.carouselAction=label;group.add(hit);carouselTargets.push(hit);
+  const labelCanvas=document.createElement("canvas");labelCanvas.width=128;labelCanvas.height=96;
+  const ctx=labelCanvas.getContext("2d");ctx.fillStyle="#a9d4ff";ctx.font="bold 72px Arial";ctx.textAlign="center";ctx.fillText(label==="next"?"›":"‹",64,76);
+  const labelTexture=new THREE.CanvasTexture(labelCanvas);labelTexture.colorSpace=THREE.SRGBColorSpace;
+  const labelMesh=new THREE.Mesh(new THREE.PlaneGeometry(.22,.18),new THREE.MeshBasicMaterial({map:labelTexture,transparent:true}));
+  labelMesh.position.z=.021;group.add(labelMesh);
+  return group;
+}
+const carouselPrev=makeCarouselArrow("prev",-1.72);
+const carouselNext=makeCarouselArrow("next",1.72);
 function makeCardTexture(item,index){
   const c=document.createElement("canvas");c.width=420;c.height=520;
   const g=c.getContext("2d");
@@ -153,25 +169,32 @@ function makeCardTexture(item,index){
 }
 function clearCarousel(){
   while(carouselCards.children.length){
-    const child=carouselCards.children.pop();
-    child.geometry?.dispose();
-    if(Array.isArray(child.material))child.material.forEach(m=>m.dispose());else child.material?.dispose();
+    const child=carouselCards.children[0];
+    carouselCards.remove(child);
+    child.traverse(object=>{
+      if(object.geometry)object.geometry.dispose();
+      if(object.material){
+        const materials=Array.isArray(object.material)?object.material:[object.material];
+        materials.forEach(material=>{
+          if(material.map)material.map.dispose();
+          material.dispose();
+        });
+      }
+    });
   }
-  carouselTargets.length=0;
+  carouselTargets.splice(0,carouselTargets.length,...carouselTargets.filter(target=>target.userData.carouselAction));
 }
-function populateCarousel(items){
-  carouselItems=Array.isArray(items)?items:[];
+function renderCarouselPage(){
   clearCarousel();
-  drawCarouselHeader(carouselItems.length);
-  carouselTexture.needsUpdate=true;
-  const visible=carouselItems.slice(0,3);
+  const start=carouselPage*3;
+  const visible=carouselItems.slice(start,start+3);
   visible.forEach((item,index)=>{
     const card=new THREE.Group();
     const x=(index-1)*1.19;
     card.position.set(x,-.22,.04);
     const plane=new THREE.Mesh(
       new THREE.PlaneGeometry(1.02,1.35),
-      new THREE.MeshBasicMaterial({map:makeCardTexture(item,index)})
+      new THREE.MeshBasicMaterial({map:makeCardTexture(item,start+index)})
     );
     card.add(plane);
     const border=new THREE.LineSegments(
@@ -180,13 +203,21 @@ function populateCarousel(items){
     );
     border.position.z=.008;card.add(border);
     const hit=new THREE.Mesh(new THREE.PlaneGeometry(1.08,1.42),new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide}));
-    hit.position.z=.015;hit.userData.carouselIndex=index;card.add(hit);
+    hit.position.z=.015;hit.userData.carouselIndex=start+index;card.add(hit);
     carouselCards.add(card);carouselTargets.push(hit);
   });
-  if(carouselItems.length>3){
-    // Indicador de continuação: a consulta já fornece até 12 resultados; o painel exibe os três primeiros.
-    console.info("[Abyssd] "+carouselItems.length+" resultados recebidos; primeira página visual com 3 itens.");
-  }
+  const pageCount=Math.max(1,Math.ceil(carouselItems.length/3));
+  carouselPrev.visible=carouselPage>0;
+  carouselNext.visible=carouselPage<pageCount-1;
+  drawCarouselHeader(carouselItems.length);
+  carouselHeaderCtx.fillStyle="#8ba9c8";carouselHeaderCtx.font="20px Arial";
+  carouselHeaderCtx.fillText("PÁGINA "+(carouselPage+1)+" / "+pageCount,790,625);
+  carouselTexture.needsUpdate=true;
+}
+function populateCarousel(items){
+  carouselItems=Array.isArray(items)?items:[];
+  carouselPage=0;
+  renderCarouselPage();
 }
 function selectCarouselItem(index){
   const item=carouselItems[index];
@@ -248,7 +279,15 @@ canvas.addEventListener("click",event=>{
   raycaster.setFromCamera(pointer,camera);
   if(targetYaw<-.55){
     const cardHit=raycaster.intersectObjects(carouselTargets,false)[0];
-    if(cardHit){selectCarouselItem(cardHit.object.userData.carouselIndex);return;}
+    if(cardHit){
+      const action=cardHit.object.userData.carouselAction;
+      if(action){
+        const pageCount=Math.max(1,Math.ceil(carouselItems.length/3));
+        carouselPage=Math.max(0,Math.min(pageCount-1,carouselPage+(action==="next"?1:-1)));
+        renderCarouselPage();
+      }else selectCarouselItem(cardHit.object.userData.carouselIndex);
+      return;
+    }
   }
   const hit=raycaster.intersectObject(panelHit,false)[0];
   if(hit)openTerminal();
