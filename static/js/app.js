@@ -83,8 +83,8 @@ function mediaCard(media) {
   actions.className = "media-card-actions";
   const preview = document.createElement("button");
   preview.type = "button"; preview.className = "preview-button";
-  preview.append(icon("play"), document.createTextNode(media.platform === "soundcloud" ? "Ouvir" : "Assistir com som"));
-  preview.addEventListener("click", () => setResultPreview(card, media, true));
+  preview.append(icon("play"), document.createTextNode(media.platform === "soundcloud" ? "Abrir player" : "Assistir com som"));
+  preview.addEventListener("click", () => setResultPreview(card, media, media.platform !== "soundcloud"));
   const prepare = document.createElement("button");
   prepare.type = "button"; prepare.className = "prepare-button";
   prepare.append(icon("download"), document.createTextNode("Preparar download"));
@@ -92,7 +92,7 @@ function mediaCard(media) {
   actions.append(preview, prepare);
   card.append(title, channel, hint, actions);
   card.addEventListener("pointerenter", (event) => {
-    if (event.pointerType === "touch") return;
+    if (event.pointerType === "touch" || media.platform === "soundcloud") return;
     setResultPreview(card, media, false);
   });
   card.addEventListener("pointerleave", () => {
@@ -100,13 +100,13 @@ function mediaCard(media) {
   });
   card.addEventListener("click", (event) => {
     if (event.target.closest("button, iframe")) return;
-    setResultPreview(card, media, true);
+    setResultPreview(card, media, media.platform !== "soundcloud");
   });
   return card;
 }
 function clearResultPreview(card) {
   card.querySelector(".result-preview-frame")?.remove();
-  card.classList.remove("is-previewing", "is-audio-preview");
+  card.classList.remove("is-previewing", "is-audio-preview", "is-playing");
 }
 function setResultPreview(card, media, withSound) {
   let embed;
@@ -125,8 +125,9 @@ function setResultPreview(card, media, withSound) {
   frame.loading = "eager"; frame.referrerPolicy = "strict-origin-when-cross-origin";
   card.querySelector(".media-cover")?.append(frame);
   card.dataset.previewMode = withSound ? "sound" : "muted";
-  card.classList.add("is-previewing"); card.classList.toggle("is-playing", withSound);
-  card.classList.toggle("is-audio-preview", media.platform === "soundcloud" && !withSound);
+  card.classList.add("is-previewing");
+  card.classList.toggle("is-playing", withSound || media.platform === "soundcloud");
+  card.classList.toggle("is-audio-preview", media.platform === "soundcloud");
 }
 let resultsRotation = 0, resultsExpanded = false, resultsPaused = false;
 let resultsDragging = false, resultsDragX = 0, resultsAnimation = null, resultsLastFrame = 0;
@@ -604,11 +605,13 @@ function creatorVideoCard(media) {
 
   const playHint = document.createElement("span");
   playHint.className = "creator-play-hint";
-  playHint.textContent = "Passe o mouse para prévia · Clique para assistir com som";
+  playHint.textContent = media.platform === "soundcloud"
+    ? "Clique para abrir o player e reproduzir quando quiser"
+    : "Passe o mouse para prévia · Clique para assistir com som";
   card.append(playHint);
 
   card.addEventListener("pointerenter", (event) => {
-    if (event.pointerType === "touch") return;
+    if (event.pointerType === "touch" || media.platform === "soundcloud") return;
     if (!card.classList.contains("is-playing")) setCreatorVideoPreview(card, media, false);
   });
   card.addEventListener("pointerleave", () => {
@@ -616,7 +619,7 @@ function creatorVideoCard(media) {
   });
   card.addEventListener("click", (event) => {
     if (event.target.closest("button, iframe")) return;
-    setCreatorVideoPreview(card, media, true);
+    setCreatorVideoPreview(card, media, media.platform !== "soundcloud");
   });
 
   const button = document.createElement("button");
@@ -668,7 +671,7 @@ function setCreatorVideoPreview(card, media, withSound) {
   card.append(frame);
   card.dataset.previewMode = withSound ? "sound" : "muted";
   card.classList.add("is-previewing");
-  card.classList.toggle("is-playing", withSound);
+  card.classList.toggle("is-playing", withSound || media.platform === "soundcloud");
 }
 
 
