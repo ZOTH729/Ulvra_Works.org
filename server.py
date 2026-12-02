@@ -546,7 +546,11 @@ def api_inspect():
     data = request.get_json(silent=True) or {}
     try:
         url = validate_media_url(data.get("url", ""))
-        collection_items = list_media_from_url(url, limit=12)
+        parsed_url = urlsplit(url)
+        source_host = (parsed_url.hostname or "").lower().removeprefix("www.")
+        if source_host == "instagram.com" and parsed_url.path.strip("/").count("/") == 0:
+            raise ValueError("O Instagram não libera a listagem completa de perfis públicos pelo extrator atual. Use o link direto de um Reel ou publicação.")
+        collection_items = list_media_from_url(url, limit=12, start=1)
         if collection_items:
             first = collection_items[0]
             try:
