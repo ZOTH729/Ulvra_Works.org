@@ -180,7 +180,13 @@ function refreshResultsCarousel() {
   const stage = $("#resultsGrid");
   if (!stage) return;
   const cards = [...stage.querySelectorAll(".result-media-card")];
-  setupResultsCarousel(); stage.classList.toggle("is-expanded", resultsExpanded);
+  setupResultsCarousel();
+  const viewToggle = stage.parentNode.querySelector(".results-carousel-controls .creator-view-toggle");
+  if (viewToggle) {
+    viewToggle.textContent = resultsExpanded ? "Voltar ao carrossel" : "Expandir";
+    viewToggle.setAttribute("aria-pressed", String(resultsExpanded));
+  }
+  stage.classList.toggle("is-expanded", resultsExpanded);
   stage.classList.toggle("is-3d", !resultsExpanded);
   if (resultsExpanded) {
     cards.forEach((card) => {
