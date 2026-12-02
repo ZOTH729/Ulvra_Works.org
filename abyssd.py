@@ -814,8 +814,12 @@ def inspect_media(url: str) -> dict:
                 else "tiktok" if source_host.endswith("tiktok.com")
                 else "instagram" if source_host.endswith("instagram.com")
                 else "unknown")
-    if platform in ("youtube", "soundcloud") and not creator_profile_url:
-        for candidate in (uploader_url, info.get("channel_url")):
+    if platform in ("youtube", "soundcloud", "instagram") and not creator_profile_url:
+        candidates = (
+            uploader_url, info.get("channel_url"), info.get("owner_url"),
+            info.get("artist_url"), info.get("webpage_url")
+        )
+        for candidate in candidates:
             candidate = str(candidate or "").strip()
             candidate_host = (urlsplit(candidate).hostname or "").lower().removeprefix("www.")
             if platform == "youtube" and candidate_host in ("youtube.com", "m.youtube.com"):
@@ -824,7 +828,15 @@ def inspect_media(url: str) -> dict:
             if platform == "soundcloud" and (candidate_host == "soundcloud.com" or candidate_host.endswith(".soundcloud.com")):
                 creator_profile_url = candidate.rstrip("/")
                 break
-    if creator_profile_url and not creator_username and platform in ("youtube", "soundcloud"):
+            if platform == "instagram" and candidate_host in ("instagram.com", "m.instagram.com"):
+                creator_profile_url = candidate.rstrip("/") + ("/" if not urlsplit(candidate).path.strip("/") else "")
+                break
+    if platform == "instagram" and not creator_profile_url:
+        candidate = str(info.get("uploader_id") or info.get("uploader") or info.get("channel") or "").strip().lstrip("@")
+        if re.fullmatch(r"[A-Za-z0-9._]{2,30}", candidate):
+            creator_username = candidate
+            creator_profile_url = f"https://www.instagram.com/{candidate}/"
+    if creator_profile_url and not creator_username and platform in ("youtube", "soundcloud", "instagram"):
         creator_username = urlsplit(creator_profile_url).path.strip("/").split("/")[0] or None
     return {"id": info.get("id"), "title": info.get("title") or "Sem título",
             "url": info.get("webpage_url") or url, "thumbnail": info.get("thumbnail"),
