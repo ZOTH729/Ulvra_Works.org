@@ -68,26 +68,149 @@ function makeCover(media, className) {
 }
 function mediaCard(media) {
   const card = document.createElement("article");
-  card.className = "media-card";
+  card.className = "media-card result-media-card";
+  card.dataset.mediaId = String(media.id || "");
   card.append(makeCover(media));
   const title = document.createElement("h3");
   title.textContent = media.title || "Sem título";
   const channel = document.createElement("p");
   const platformNames = { youtube: "YouTube", soundcloud: "SoundCloud", tiktok: "TikTok", instagram: "Instagram" };
   channel.textContent = [media.uploader || "Canal desconhecido", platformNames[media.platform] || "Mídia"].join(" · ");
+  const hint = document.createElement("span");
+  hint.className = "result-preview-hint";
+  hint.textContent = media.platform === "soundcloud" ? "Clique para ouvir · Passe o mouse para ver a capa" : "Passe o mouse para prévia · Clique para assistir com som";
   const actions = document.createElement("div");
   actions.className = "media-card-actions";
   const preview = document.createElement("button");
   preview.type = "button"; preview.className = "preview-button";
-  preview.append(icon("play"), document.createTextNode(media.platform === "tiktok" ? "Assistir vídeo" : "Ouvir prévia"));
-  preview.addEventListener("click", () => showPreview(media));
+  preview.append(icon("play"), document.createTextNode(media.platform === "soundcloud" ? "Ouvir" : "Assistir com som"));
+  preview.addEventListener("click", () => setResultPreview(card, media, true));
   const prepare = document.createElement("button");
   prepare.type = "button"; prepare.className = "prepare-button";
   prepare.append(icon("download"), document.createTextNode("Preparar download"));
   prepare.addEventListener("click", () => selectMedia(media));
   actions.append(preview, prepare);
-  card.append(title, channel, actions);
+  card.append(title, channel, hint, actions);
+  card.addEventListener("pointerenter", (event) => {
+    if (event.pointerType === "touch") return;
+    if (media.platform !== "soundcloud") setResultPreview(card, media, false);
+  });
+  card.addEventListener("pointerleave", () => {
+    if (!card.classList.contains("is-playing")) clearResultPreview(card);
+  });
+  card.addEventListener("click", (event) => {
+    if (event.target.closest("button, iframe")) return;
+    setResultPreview(card, media, true);
+  });
   return card;
+}
+function clearResultPreview(card) {
+  card.querySelector(".result-preview-frame")?.remove();
+  card.classList.remove("is-previewing");
+}
+function setResultPreview(card, media, withSound) {
+  let embed;
+  try { embed = previewEmbed(media, withSound); }
+  catch (error) { if (withSound) toast(error.message); return; }
+  if (withSound) {
+    $("#resultsGrid").querySelectorAll(".result-media-card").forEach((other) => {
+      if (other !== card) { other.classList.remove("is-playing"); clearResultPreview(other); }
+    });
+  }
+  if (card.dataset.previewMode === (withSound ? "sound" : "muted") && card.querySelector(".result-preview-frame")) return;
+  clearResultPreview(card);
+  const frame = document.createElement("iframe");
+  frame.className = "result-preview-frame"; frame.src = embed.src; frame.title = embed.title;
+  frame.allow = "autoplay; encrypted-media; picture-in-picture"; frame.allowFullscreen = true;
+  frame.loading = "eager"; frame.referrerPolicy = "strict-origin-when-cross-origin";
+  card.querySelector(".media-cover")?.append(frame);
+  card.dataset.previewMode = withSound ? "sound" : "muted";
+  card.classList.add("is-previewing"); card.classList.toggle("is-playing", withSound);
+}
+let resultsRotation = 0, resultsExpanded = false, resultsPaused = false;
+let resultsDragging = false, resultsDragX = 0, resultsAnimation = null, resultsLastFrame = 0;
+function setupResultsCarousel() {
+  const stage = $("#resultsGrid");
+  if (!stage || stage.dataset.controlsReady) return;
+  stage.dataset.controlsReady = "true"; stage.classList.add("results-carousel");
+  const controls = document.createElement("div"); controls.className = "results-carousel-controls";
+  const previous = document.createElement("button");
+  previous.type = "button"; previous.className = "creator-carousel-arrow";
+  previous.textContent = "←"; previous.setAttribute("aria-label", "Mídia anterior");
+  previous.addEventListener("click", () => { resultsRotation += 35; refreshResultsCarousel(); });
+  const hint = document.createElement("span"); hint.className = "creator-carousel-hint"; hint.textContent = "ARRASTE PARA GIRAR";
+  const toggle = document.createElement("button");
+  toggle.type = "button"; toggle.className = "creator-view-toggle"; toggle.textContent = "Expandir";
+  toggle.setAttribute("aria-pressed", "false");
+  toggle.addEventListener("click", () => {
+    resultsExpanded = !resultsExpanded; resultsPaused = resultsExpanded;
+    toggle.textContent = resultsExpanded ? "Voltar ao carrossel" : "Expandir";
+    toggle.setAttribute("aria-pressed", String(resultsExpanded));
+    stage.classList.toggle("is-expanded", resultsExpanded);
+    stage.querySelectorAll(".result-media-card").forEach((card) => {
+      card.classList.remove("is-playing"); clearResultPreview(card);
+    });
+    refreshResultsCarousel();
+  });
+  const next = document.createElement("button");
+  next.type = "button"; next.className = "creator-carousel-arrow";
+  next.textContent = "→"; next.setAttribute("aria-label", "Próxima mídia");
+  next.addEventListener("click", () => { resultsRotation -= 35; refreshResultsCarousel(); });
+  controls.append(previous, hint, toggle, next); stage.parentNode.insertBefore(controls, stage);
+  stage.addEventListener("pointerenter", () => { resultsPaused = true; });
+  stage.addEventListener("pointerleave", () => { if (!resultsDragging) resultsPaused = false; });
+  stage.addEventListener("pointerdown", (event) => {
+    if (resultsExpanded || event.target.closest("button, iframe")) return;
+    resultsDragging = true; resultsPaused = true; resultsDragX = event.clientX;
+    stage.classList.add("is-dragging"); stage.setPointerCapture?.(event.pointerId);
+  });
+  stage.addEventListener("pointermove", (event) => {
+    if (!resultsDragging) return;
+    resultsRotation += (event.clientX - resultsDragX) * .42; resultsDragX = event.clientX;
+    refreshResultsCarousel();
+  });
+  const finish = () => {
+    if (!resultsDragging) return;
+    resultsDragging = false; stage.classList.remove("is-dragging"); resultsPaused = false;
+  };
+  stage.addEventListener("pointerup", finish); stage.addEventListener("pointercancel", finish);
+}
+function refreshResultsCarousel() {
+  const stage = $("#resultsGrid");
+  if (!stage) return;
+  const cards = [...stage.querySelectorAll(".result-media-card")];
+  setupResultsCarousel(); stage.classList.toggle("is-expanded", resultsExpanded);
+  stage.classList.toggle("is-3d", !resultsExpanded);
+  if (resultsExpanded) {
+    cards.forEach((card) => {
+      card.style.transform = ""; card.style.zIndex = ""; card.style.opacity = "";
+      card.style.filter = ""; card.style.pointerEvents = ""; card.removeAttribute("aria-hidden");
+    });
+    return;
+  }
+  const mobile = window.matchMedia("(max-width:760px), (pointer:coarse)").matches;
+  const radius = mobile ? 150 : Math.min(330, Math.max(210, cards.length * 25));
+  const step = 360 / Math.max(cards.length, 1);
+  cards.forEach((card, index) => {
+    const angle = index * step + resultsRotation;
+    const normalized = ((angle % 360) + 360) % 360;
+    const depth = (Math.cos(normalized * Math.PI / 180) + 1) / 2;
+    card.style.transform = "translate(-50%,-50%) rotateY(" + angle + "deg) translateZ(" + radius + "px) rotateY(" + (-angle) + "deg)";
+    card.style.zIndex = String(Math.round(depth * 100));
+    card.style.opacity = String(.42 + depth * .58);
+    card.style.filter = "blur(" + ((1-depth)*4) + "px) brightness(" + (.62+depth*.38) + ")";
+    card.style.pointerEvents = depth > .12 ? "auto" : "none";
+    card.setAttribute("aria-hidden", depth < .12 ? "true" : "false");
+  });
+  if (!resultsAnimation && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const animate = (timestamp) => {
+      if (!resultsLastFrame) resultsLastFrame = timestamp;
+      const delta = Math.min(40, timestamp - resultsLastFrame); resultsLastFrame = timestamp;
+      if (!resultsPaused && !resultsDragging) { resultsRotation -= delta * .003; refreshResultsCarousel(); }
+      resultsAnimation = requestAnimationFrame(animate);
+    };
+    resultsAnimation = requestAnimationFrame(animate);
+  }
 }
 async function search(query) {
   const platform = $("#searchPlatform").value;
@@ -105,12 +228,15 @@ async function search(query) {
     const data = await api("/api/search?q=" + encodeURIComponent(query) + "&platform=" + encodeURIComponent(platform));
     $("#resultsTitle").textContent = "Resultados";
     $("#resultCount").textContent = data.results.length + " encontrados";
+    resultsExpanded = false; resultsRotation = 0; resultsPaused = false;
+    $("#resultsGrid").classList.remove("is-expanded");
     $("#resultsTitle").textContent = platform === "all" ? "YouTube e SoundCloud" : (platform === "youtube" ? "YouTube" : (platform === "tiktok" ? "TikTok" : "SoundCloud"));
     if (!data.results.length) {
       $("#resultsGrid").append(emptyState("Nenhum resultado encontrado", "Tente outro termo de pesquisa."));
       return;
     }
     data.results.forEach((item) => $("#resultsGrid").append(mediaCard(item)));
+    refreshResultsCarousel();
     $("#resultsSection").scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (error) {
     $("#resultsTitle").textContent = "Pesquisa indisponível";
@@ -126,6 +252,8 @@ function emptyState(title, description) {
 }
 $("#searchForm").addEventListener("submit", (event) => {
   event.preventDefault();
+  toast("Pesquisa por termo temporariamente desativada. Recomendamos usar links diretos.");
+  return;
   const query = $("#searchInput").value.trim();
   if (query.length < 2) return toast("Digite pelo menos 2 caracteres.");
   $("#urlInput").value = "";
@@ -155,7 +283,7 @@ $("#inspectButton").addEventListener("click", async () => {
   finally { button.disabled = false; button.textContent = "Analisar link"; }
 });
 
-function previewEmbed(media) {
+function previewEmbed(media, withSound = true) {
   let parsed;
   try { parsed = new URL(media.url); } catch (_) { throw new Error("Link de prévia inválido."); }
   const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
@@ -164,11 +292,11 @@ function previewEmbed(media) {
     if (!id && host === "youtu.be") id = parsed.pathname.split("/").filter(Boolean)[0];
     if (!id) id = parsed.searchParams.get("v");
     if (!id || !/^[A-Za-z0-9_-]{11}$/.test(id)) throw new Error("Não foi possível identificar o vídeo para a prévia.");
-    return { src: "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(id) + "?controls=1&rel=0&start=0&end=60", title: "Prévia do YouTube" };
+    return { src: "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(id) + "?autoplay=1&mute=" + (withSound ? "0" : "1") + "&controls=1&rel=0&start=0&end=60", title: "Prévia do YouTube" };
   }
   if (host === "soundcloud.com" || host.endsWith(".soundcloud.com")) {
     const src = "https://w.soundcloud.com/player/?url=" + encodeURIComponent(media.url) +
-      "&color=%238b5cf6&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=true&visual=true";
+      "&color=%238b5cf6&auto_play=" + (withSound ? "true" : "false") + "&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=true&visual=true";
     return { src, title: "Prévia do SoundCloud" };
   }
   if (host === "tiktok.com") {
@@ -176,11 +304,16 @@ function previewEmbed(media) {
     const id = String(media.id || (match && match[1]) || "");
     if (!/^\d{8,25}$/.test(id)) throw new Error("Não foi possível identificar esse vídeo do TikTok.");
     return {
-      src: "https://www.tiktok.com/player/v1/" + encodeURIComponent(id) + "?autoplay=0&muted=1&controls=1",
+      src: "https://www.tiktok.com/player/v1/" + encodeURIComponent(id) + "?autoplay=1&muted=" + (withSound ? "0" : "1") + "&controls=" + (withSound ? "1" : "0"),
       title: "Prévia do TikTok"
     };
   }
-  throw new Error("A prévia está disponível para YouTube, SoundCloud e TikTok.");
+  if (host === "instagram.com") {
+    const match = parsed.pathname.match(/\/(p|reel|tv)\/([A-Za-z0-9_-]+)/);
+    if (!match) throw new Error("Use o link direto de uma publicação ou Reel do Instagram.");
+    return { src: "https://www.instagram.com/" + match[1] + "/" + match[2] + "/embed/", title: "Prévia do Instagram" };
+  }
+  throw new Error("Formato de link não compatível com a prévia.");
 }
 function showPreview(media) {
   try {
