@@ -12,7 +12,12 @@
 <canvas id="roomCanvas" aria-label="Ambiente tridimensional do Abyssd"></canvas>
 <div class="room-brand"><span class="room-brand-mark">a</span><span>ABYSSD<span class="room-brand-dot">.</span>IO</span><small>ENVIRONMENT / 001</small></div>
 <div class="room-crosshair" aria-hidden="true"></div>
-<div class="room-hint" id="roomHint">CLIQUE PARA CAPTURAR O MOUSE <span>·</span> WASD PARA SE MOVER <span>·</span> ESC PARA LIBERAR</div>
+<nav class="room-controls" aria-label="Controles de visão da sala">
+  <button class="room-control" type="button" data-view="left" aria-label="Olhar para a esquerda"><span aria-hidden="true">‹</span><small>ESQUERDA</small></button>
+  <button class="room-control room-control-center is-active" type="button" data-view="center" aria-label="Voltar ao centro"><span aria-hidden="true">⌂</span><small>CENTRO</small></button>
+  <button class="room-control" type="button" data-view="right" aria-label="Olhar para a direita"><span aria-hidden="true">›</span><small>DIREITA</small></button>
+</nav>
+<div class="room-hint" id="roomHint">USE OS CONTROLES PARA OBSERVAR A SALA E SEUS PAINÉIS</div>
 <div class="room-status" id="roomStatus">INITIALIZING ENVIRONMENT</div>
 </main>
 <script type="module" src="/static/js/abyssd-room.js"></script>
