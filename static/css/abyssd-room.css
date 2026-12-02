@@ -9,3 +9,12 @@
 .room-hint span{padding:0 7px;color:#438fe8}.room-status{position:fixed;right:30px;top:31px;color:rgba(107,174,255,.62);font-size:8px;font-weight:650;letter-spacing:1.6px;pointer-events:none}
 .room-status:before{content:"";display:inline-block;width:5px;height:5px;margin:0 8px 1px 0;border-radius:50%;background:#398be9;box-shadow:0 0 12px #398be9}
 @media(max-width:600px){.room-brand{top:18px;left:17px;font-size:11px}.room-brand-mark{width:27px;height:27px}.room-brand small{display:none}.room-status{top:25px;right:17px;font-size:7px}.room-hint{bottom:max(14px,env(safe-area-inset-bottom));font-size:7px;letter-spacing:.7px;padding:9px 10px}.room-hint span{padding:0 3px}}
+/* Navegação fixa por pontos de visão, compatível com toque e mouse. */
+.room-controls{position:fixed;left:50%;bottom:max(72px,calc(env(safe-area-inset-bottom) + 68px));transform:translateX(-50%);display:flex;align-items:center;gap:12px;z-index:5}
+.room-control{width:76px;height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1px solid rgba(76,139,211,.38);border-radius:7px;background:rgba(7,17,31,.82);color:#9dcaff;box-shadow:0 0 22px rgba(24,91,160,.12),inset 0 0 18px rgba(31,91,151,.08);backdrop-filter:blur(12px);cursor:pointer;touch-action:manipulation;user-select:none;-webkit-tap-highlight-color:transparent;transition:background .18s,border-color .18s,transform .18s}
+.room-control span{font-size:30px;line-height:28px;font-weight:300}
+.room-control small{font-size:7px;letter-spacing:1.1px;color:rgba(173,204,239,.62)}
+.room-control:active{transform:scale(.94);background:rgba(25,65,108,.92)}
+.room-control.is-active{border-color:rgba(91,169,255,.8);background:rgba(19,51,84,.9);box-shadow:0 0 20px rgba(40,127,218,.22),inset 0 0 18px rgba(46,126,204,.13)}
+.room-control-center{width:66px;height:54px}
+@media(max-width:600px){.room-controls{bottom:max(68px,calc(env(safe-area-inset-bottom) + 64px));gap:10px}.room-control{width:68px;height:58px}.room-control-center{width:60px;height:52px}.room-control small{font-size:6px}.room-hint{bottom:max(12px,env(safe-area-inset-bottom));max-width:calc(100vw - 24px)}}
