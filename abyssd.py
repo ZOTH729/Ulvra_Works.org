@@ -888,7 +888,7 @@ def list_media_from_url(url: str, limit: int = 12, start: int = 1) -> list[dict]
         "skip_download": True,
         "noplaylist": False,
         "ignoreerrors": True,
-        "extract_flat": "in_playlist",
+        "extract_flat": "in_playlist" if is_youtube_channel else False,
         "playliststart": max(1, int(start)),
         "playlistend": max(1, int(start)) + max(1, min(int(limit), 24)) - 1,
         "socket_timeout": 20,
