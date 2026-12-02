@@ -808,9 +808,15 @@ def inspect_media(url: str) -> dict:
             if re.fullmatch(r"[A-Za-z0-9._]{2,30}", candidate):
                 creator_username = candidate
                 creator_profile_url = f"https://www.tiktok.com/@{creator_username}"
+    source_host = (urlsplit(url).hostname or "").lower().removeprefix("www.")
+    platform = ("youtube" if source_host in ("youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be")
+                else "soundcloud" if source_host.endswith("soundcloud.com")
+                else "tiktok" if source_host.endswith("tiktok.com")
+                else "instagram" if source_host.endswith("instagram.com")
+                else "unknown")
     return {"id": info.get("id"), "title": info.get("title") or "Sem título",
             "url": info.get("webpage_url") or url, "thumbnail": info.get("thumbnail"),
-            "duration": info.get("duration"),
+            "duration": info.get("duration"), "platform": platform,
             "uploader": info.get("uploader") or info.get("channel") or "Canal desconhecido",
             "creator_username": creator_username,
             "creator_profile_url": creator_profile_url,
