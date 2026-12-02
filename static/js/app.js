@@ -352,7 +352,7 @@ function clearCreatorVideoPreview(card) {
 
 function setCreatorVideoPreview(card, media, withSound) {
   const videoId = String(media.id || "");
-  if (!/^\\d{8,25}$/.test(videoId)) {
+  if (!/^\d{8,25}$/.test(videoId)) {
     if (withSound) toast("Não foi possível abrir o player deste vídeo.");
     return;
   }
@@ -396,7 +396,8 @@ let creatorSpinFrame = null;
 let creatorSpinLast = 0;
 let creatorDragging = false;
 let creatorDragX = 0;
-let creatorPaused = false;\nlet creatorExpanded = false;
+let creatorPaused = false;
+let creatorExpanded = false;
 
 function creatorCarouselRotate(step) {
   creatorRotation += step;
