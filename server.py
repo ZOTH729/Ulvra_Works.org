@@ -21,7 +21,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from flask import Flask, jsonify, request, send_file, send_from_directory, session
-from abyssd import download_media, inspect_media, search_media
+from abyssd import download_media, inspect_media, list_creator_videos, search_media
 
 ROOT = Path(__file__).resolve().parent
 TEMP_ROOT = ROOT / "downloads" / "temp"
@@ -550,6 +550,22 @@ def api_inspect():
     except Exception:
         app.logger.exception("Falha ao consultar URL")
         return jsonify({"error": "Não foi possível consultar esse conteúdo."}), 502
+
+
+@app.get("/api/creator-videos")
+def api_creator_videos():
+    username = (request.args.get("username") or "").strip()
+    try:
+        start = int(request.args.get("start", "1"))
+        limit = int(request.args.get("limit", "12"))
+        if start < 1 or limit < 1 or limit > 24:
+            raise ValueError("Paginação inválida.")
+        return jsonify(list_creator_videos(username, start=start, limit=limit))
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    except Exception:
+        app.logger.exception("Falha ao consultar vídeos do criador TikTok")
+        return jsonify({"error": "Não foi possível carregar os vídeos públicos desse perfil."}), 502
 
 
 @app.post("/api/download")
