@@ -325,6 +325,123 @@ function creatorVideoCard(media) {
   return card;
 }
 
+
+let creatorRotation = 0;
+let creatorSpinFrame = null;
+let creatorSpinLast = 0;
+let creatorDragging = false;
+let creatorDragX = 0;
+let creatorPaused = false;
+
+function creatorCarouselRotate(step) {
+  creatorRotation += step;
+  creatorPaused = true;
+  refreshCreatorCarousel();
+}
+
+function setupCreatorCarousel() {
+  const stage = $("#creatorVideos");
+  if (!stage || stage.dataset.controlsReady) return;
+  stage.dataset.controlsReady = "true";
+
+  const controls = document.createElement("div");
+  controls.className = "creator-carousel-controls";
+  controls.id = "creatorCarouselControls";
+  controls.setAttribute("aria-label", "Controles do carrossel 3D");
+
+  const previous = document.createElement("button");
+  previous.type = "button";
+  previous.className = "creator-carousel-arrow";
+  previous.setAttribute("aria-label", "Girar para a esquerda");
+  previous.textContent = "←";
+  previous.addEventListener("click", () => creatorCarouselRotate(30));
+
+  const hint = document.createElement("span");
+  hint.className = "creator-carousel-hint";
+  hint.textContent = "ARRASTE PARA GIRAR";
+
+  const next = document.createElement("button");
+  next.type = "button";
+  next.className = "creator-carousel-arrow";
+  next.setAttribute("aria-label", "Girar para a direita");
+  next.textContent = "→";
+  next.addEventListener("click", () => creatorCarouselRotate(-30));
+
+  controls.append(previous, hint, next);
+  stage.parentNode.insertBefore(controls, stage);
+
+  stage.addEventListener("pointerenter", () => { creatorPaused = true; });
+  stage.addEventListener("pointerleave", () => { if (!creatorDragging) creatorPaused = false; });
+  stage.addEventListener("focusin", () => { creatorPaused = true; });
+  stage.addEventListener("focusout", () => { creatorPaused = false; });
+  stage.addEventListener("pointerdown", (event) => {
+    if (event.target.closest("button")) return;
+    creatorDragging = true;
+    creatorPaused = true;
+    creatorDragX = event.clientX;
+    stage.classList.add("is-dragging");
+    stage.setPointerCapture?.(event.pointerId);
+  });
+  stage.addEventListener("pointermove", (event) => {
+    if (!creatorDragging) return;
+    const delta = event.clientX - creatorDragX;
+    creatorDragX = event.clientX;
+    creatorRotation += delta * 0.42;
+    refreshCreatorCarousel();
+  });
+  const finishDrag = () => {
+    if (!creatorDragging) return;
+    creatorDragging = false;
+    stage.classList.remove("is-dragging");
+    creatorPaused = false;
+  };
+  stage.addEventListener("pointerup", finishDrag);
+  stage.addEventListener("pointercancel", finishDrag);
+}
+
+function refreshCreatorCarousel() {
+  const stage = $("#creatorVideos");
+  if (!stage) return;
+  const cards = [...stage.querySelectorAll(".creator-video-card")];
+  if (!cards.length) {
+    stage.classList.remove("is-3d");
+    return;
+  }
+
+  setupCreatorCarousel();
+  stage.classList.add("is-3d");
+  const mobile = window.matchMedia("(max-width: 760px), (pointer: coarse)").matches;
+  const radius = mobile ? 190 : Math.min(390, Math.max(270, cards.length * 31));
+  const angleStep = 360 / cards.length;
+
+  cards.forEach((card, index) => {
+    const angle = index * angleStep + creatorRotation;
+    const normalized = ((angle % 360) + 360) % 360;
+    const radians = normalized * Math.PI / 180;
+    const depth = (Math.cos(radians) + 1) / 2;
+    card.style.transform = `translate(-50%, -50%) rotateY(${angle}deg) translateZ(${radius}px) rotateY(${-angle}deg)`;
+    card.style.zIndex = String(Math.round(depth * 100));
+    card.style.opacity = String(0.38 + depth * 0.62);
+    card.style.filter = `brightness(${0.58 + depth * 0.42})`;
+    card.style.pointerEvents = depth > 0.12 ? "auto" : "none";
+    card.setAttribute("aria-hidden", depth < 0.12 ? "true" : "false");
+  });
+
+  if (!creatorSpinFrame && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const animate = (timestamp) => {
+      if (!creatorSpinLast) creatorSpinLast = timestamp;
+      const delta = Math.min(40, timestamp - creatorSpinLast);
+      creatorSpinLast = timestamp;
+      if (!creatorPaused && !creatorDragging) {
+        creatorRotation -= delta * 0.004;
+        refreshCreatorCarousel();
+      }
+      creatorSpinFrame = window.requestAnimationFrame(animate);
+    };
+    creatorSpinFrame = window.requestAnimationFrame(animate);
+  }
+}
+
 async function loadCreatorVideos(reset = false) {
   if (!state.creatorUsername || state.creatorLoading) return;
   const section = $("#creatorSection");
@@ -380,6 +497,7 @@ async function loadCreatorVideos(reset = false) {
         item.creator_username = state.creatorUsername;
         list.append(creatorVideoCard(item));
       });
+      refreshCreatorCarousel();
     }
     state.creatorNextStart = data.next_start || null;
     moreButton.hidden = !state.creatorNextStart;
