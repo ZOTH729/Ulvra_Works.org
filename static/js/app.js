@@ -342,6 +342,28 @@ $("#closePreview").addEventListener("click", () => {
   state.preview = null;
 });
 
+function clearSelectedPreview(stage) {
+  stage.querySelector(".selected-preview-frame")?.remove();
+  stage.classList.remove("is-previewing", "is-playing", "is-audio-preview");
+}
+function setSelectedPreview(stage, media, withSound) {
+  let embed;
+  try { embed = previewEmbed(media, withSound); }
+  catch (error) { if (withSound) toast(error.message); return; }
+  if (stage.dataset.previewMode === (withSound ? "sound" : "muted") && stage.querySelector(".selected-preview-frame")) return;
+  clearSelectedPreview(stage);
+  const frame = document.createElement("iframe");
+  frame.className = "selected-preview-frame";
+  frame.src = embed.src; frame.title = embed.title;
+  frame.allow = "autoplay; encrypted-media; picture-in-picture";
+  frame.allowFullscreen = true; frame.loading = "eager";
+  frame.referrerPolicy = "strict-origin-when-cross-origin";
+  stage.append(frame);
+  stage.dataset.previewMode = withSound ? "sound" : "muted";
+  stage.classList.add("is-previewing");
+  stage.classList.toggle("is-playing", withSound);
+  stage.classList.toggle("is-audio-preview", media.platform === "soundcloud" && !withSound);
+}
 function selectMedia(media) {
   state.selected = media;
   if (media.creator_username) state.creatorUsername = media.creator_username;
@@ -354,13 +376,25 @@ function selectMedia(media) {
   if (imageUrl(selectedThumbnail)) image.src = imageUrl(selectedThumbnail);
   else image.hidden = true;
   image.onerror = () => { image.style.display = "none"; };
+  const stage = document.createElement("div"); stage.className = "selected-media-stage";
+  stage.append(image);
+  stage.addEventListener("pointerenter", (event) => {
+    if (event.pointerType !== "touch") setSelectedPreview(stage, media, false);
+  });
+  stage.addEventListener("pointerleave", () => {
+    if (!stage.classList.contains("is-playing")) clearSelectedPreview(stage);
+  });
+  stage.addEventListener("click", (event) => {
+    if (event.target.closest("iframe")) return;
+    setSelectedPreview(stage, media, true);
+  });
   const info = document.createElement("div"); info.className = "selected-info";
   const title = document.createElement("h3"); title.textContent = media.title || "Sem título";
   const meta = document.createElement("p");
   meta.textContent = [media.uploader, duration(media.duration)].filter(Boolean).join(" · ");
   const controls = document.createElement("div"); controls.className = "download-controls";
   controls.innerHTML = '<label class="control-field">Tipo de mídia<select id="mediaType"><option value="video">Vídeo</option><option value="audio">Áudio</option></select></label><label class="control-field" id="qualityField">Qualidade<select id="quality"><option value="best">Melhor disponível</option></select></label><label class="control-field" id="audioField" hidden>Formato de áudio<select id="audioFormat"><option value="mp3">MP3</option><option value="m4a">M4A</option><option value="opus">OPUS</option><option value="flac">FLAC</option></select></label><button class="primary-button" id="startDownload" type="button">Processar download</button>';
-  info.append(title, meta, controls); container.append(image, info);
+  info.append(title, meta, controls); container.append(stage, info);
   (media.heights || [1080,720,480,360]).forEach((height) => {
     const option = document.createElement("option"); option.value = String(height);
     option.textContent = height + "p"; $("#quality").append(option);
