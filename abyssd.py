@@ -825,7 +825,7 @@ def inspect_media(url: str) -> dict:
 
 
 
-def list_media_from_url(url: str, limit: int = 12) -> list[dict]:
+def list_media_from_url(url: str, limit: int = 12, start: int = 1) -> list[dict]:
     """Lista vídeos/faixas públicas de canais e perfis compatíveis."""
     from yt_dlp import YoutubeDL
 
@@ -843,8 +843,10 @@ def list_media_from_url(url: str, limit: int = 12) -> list[dict]:
     )
     is_soundcloud_profile = (
         host == "soundcloud.com"
-        and path.count("/") == 1
-        and not path.startswith(("/tracks/", "/sets/"))
+        and (
+            (path.count("/") == 1 and not path.startswith(("/tracks/", "/sets/")))
+            or path.endswith("/tracks")
+        )
     )
     is_soundcloud_set = host == "soundcloud.com" and "/sets/" in path
     if not (is_youtube_channel or is_soundcloud_profile or is_soundcloud_set):
@@ -863,7 +865,8 @@ def list_media_from_url(url: str, limit: int = 12) -> list[dict]:
         "noplaylist": False,
         "ignoreerrors": True,
         "extract_flat": "in_playlist",
-        "playlistend": max(1, min(int(limit), 24)),
+        "playliststart": max(1, int(start)),
+        "playlistend": max(1, int(start)) + max(1, min(int(limit), 24)) - 1,
         "socket_timeout": 20,
         "remote_components": ["ejs:github"],
     }
