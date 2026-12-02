@@ -672,7 +672,9 @@ function setCreatorVideoPreview(card, media, withSound) {
   frame.allowFullscreen = true;
   frame.loading = "eager";
   frame.referrerPolicy = "strict-origin-when-cross-origin";
-  card.append(frame);
+  const cover = card.querySelector(".creator-video-cover");
+  if (!cover) return;
+  cover.append(frame);
   card.dataset.previewMode = withSound ? "sound" : "muted";
   card.classList.add("is-previewing");
   card.classList.toggle("is-playing", withSound || media.platform === "soundcloud");
