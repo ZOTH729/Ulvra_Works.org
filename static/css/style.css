@@ -903,3 +903,11 @@ body.music-gate-open { overflow: hidden; }
 @media(prefers-reduced-motion:reduce){.result-media-card,.results-carousel-controls button{transition:none}}
 
 .result-media-card.is-audio-preview .result-preview-frame{pointer-events:auto}
+
+.selected-media-stage{position:relative;min-width:0;aspect-ratio:1/1;overflow:hidden;border-radius:8px;background:var(--raised);cursor:pointer}
+.selected-media-stage .selected-cover{display:block;width:100%;height:100%;aspect-ratio:auto;object-fit:cover;border-radius:0}
+.selected-preview-frame{position:absolute;inset:0;z-index:3;width:100%;height:100%;border:0;background:#000}
+.selected-media-stage.is-previewing .selected-cover{visibility:hidden}
+.selected-media-stage.is-previewing:not(.is-playing):not(.is-audio-preview) .selected-preview-frame{pointer-events:none}
+.selected-media-stage.is-audio-preview .selected-preview-frame{pointer-events:auto}
+@media(max-width:760px){.selected-media-stage{max-height:200px;aspect-ratio:16/9}}
