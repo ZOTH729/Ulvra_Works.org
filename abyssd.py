@@ -675,7 +675,7 @@ def search_tiktok_videos(query: str, limit: int = 12) -> list[dict]:
         title = (item.findtext("title") or "Vídeo do TikTok").strip()
         parsed = urlsplit(link)
         host = (parsed.hostname or "").lower().rstrip(".")
-        match = re.search(r"/@([A-Za-z0-9._]{2,30})/video/(\\d{8,25})", parsed.path)
+        match = re.search(r"/@([A-Za-z0-9._]{2,30})/video/(\d{8,25})", parsed.path)
         if (host not in ("tiktok.com", "www.tiktok.com") or not match
                 or link in seen):
             continue
