@@ -284,7 +284,25 @@ $("#searchForm").addEventListener("submit", (event) => {
   search(query);
 });
 
-function renderLinkResults(items, title = "Conteúdos do link") {
+let resultsSourceUrl = null;
+let resultsNextStart = null;
+let resultsLoadingMore = false;
+function ensureResultsLoadMoreButton() {
+  let button = $("#resultsLoadMore");
+  if (button) return button;
+  button = document.createElement("button");
+  button.id = "resultsLoadMore";
+  button.type = "button";
+  button.className = "text-button";
+  button.textContent = "Carregar mais vídeos";
+  button.hidden = true;
+  button.style.display = "block";
+  button.style.margin = "14px auto";
+  $("#resultsGrid").after(button);
+  button.addEventListener("click", loadMoreLinkResults);
+  return button;
+}
+function renderLinkResults(items, title = "Conteúdos do link", sourceUrl = null, nextStart = null) {
   const grid = $("#resultsGrid");
   grid.replaceChildren();
   resultsExpanded = false; resultsRotation = 0; resultsPaused = false;
@@ -292,8 +310,42 @@ function renderLinkResults(items, title = "Conteúdos do link") {
   $("#resultsTitle").textContent = title;
   $("#resultCount").textContent = items.length + (items.length === 1 ? " mídia" : " mídias");
   $("#resultsSection").hidden = false;
+  resultsSourceUrl = sourceUrl;
+  resultsNextStart = nextStart;
   items.forEach((item) => grid.append(mediaCard(item)));
+  const more = ensureResultsLoadMoreButton();
+  more.hidden = !resultsSourceUrl || !resultsNextStart;
   refreshResultsCarousel();
+}
+async function loadMoreLinkResults() {
+  if (!resultsSourceUrl || !resultsNextStart || resultsLoadingMore) return;
+  const button = ensureResultsLoadMoreButton();
+  resultsLoadingMore = true;
+  button.disabled = true;
+  button.textContent = "Carregando...";
+  try {
+    const data = await api("/api/link-collection", {
+      method: "POST",
+      body: JSON.stringify({ url: resultsSourceUrl, start: resultsNextStart })
+    });
+    const items = (data.items || []).filter((item) => item && item.url);
+    if (!items.length) {
+      resultsNextStart = null;
+    } else {
+      items.forEach((item) => $("#resultsGrid").append(mediaCard(item)));
+      resultsNextStart = data.next_start || null;
+      const count = $("#resultsGrid").querySelectorAll(".result-media-card").length;
+      $("#resultCount").textContent = count + (count === 1 ? " mídia" : " mídias");
+      refreshResultsCarousel();
+    }
+  } catch (error) {
+    toast(error.message);
+  } finally {
+    resultsLoadingMore = false;
+    button.disabled = false;
+    button.textContent = "Carregar mais vídeos";
+    button.hidden = !resultsNextStart;
+  }
 }
 async function loadLinkCollection(url, fallbackMedia) {
   try {
@@ -327,8 +379,12 @@ $("#inspectButton").addEventListener("click", async () => {
     $("#creatorSection").hidden = true;
     $("#creatorVideos").replaceChildren();
     selectMedia(data.media);
-    renderLinkResults(data.items && data.items.length ? data.items : [data.media],
-      data.items && data.items.length ? "Conteúdos do perfil ou playlist" : "Conteúdo do link");
+    renderLinkResults(
+      data.items && data.items.length ? data.items : [data.media],
+      data.items && data.items.length ? "Conteúdos do perfil ou playlist" : "Conteúdo do link",
+      data.items && data.items.length ? url : null,
+      data.next_start || null
+    );
     if (state.creatorUsername) {
       state.creatorLoadedFor = state.creatorUsername;
       loadCreatorVideos(true);
