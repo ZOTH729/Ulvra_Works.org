@@ -16,6 +16,7 @@ import sys
 import threading
 import time
 from pathlib import Path
+from urllib.parse import urlsplit
 
 # ═══════════════════════════════════════════════════════════
 #  PALETA ABISSD
@@ -656,11 +657,91 @@ def inspect_media(url: str) -> dict:
     heights = sorted({item.get("height") for item in (info.get("formats") or [])
                       if isinstance(item.get("height"), int) and item.get("height") > 0},
                      reverse=True)
+    uploader_url = info.get("uploader_url") or info.get("channel_url")
+    creator_username = None
+    creator_profile_url = None
+    if "tiktok.com" in (urlsplit(url).hostname or "").lower():
+        for candidate in (uploader_url, info.get("webpage_url"), url):
+            match = re.search(r"tiktok\\.com/@([A-Za-z0-9._]{2,30})", str(candidate or ""), re.I)
+            if match:
+                creator_username = match.group(1)
+                creator_profile_url = f"https://www.tiktok.com/@{creator_username}"
+                break
+        if not creator_username:
+            candidate = str(info.get("uploader_id") or info.get("channel_id") or "")
+            candidate = candidate.lstrip("@")
+            if re.fullmatch(r"[A-Za-z0-9._]{2,30}", candidate):
+                creator_username = candidate
+                creator_profile_url = f"https://www.tiktok.com/@{creator_username}"
     return {"id": info.get("id"), "title": info.get("title") or "Sem título",
             "url": info.get("webpage_url") or url, "thumbnail": info.get("thumbnail"),
             "duration": info.get("duration"),
             "uploader": info.get("uploader") or info.get("channel") or "Canal desconhecido",
+            "creator_username": creator_username,
+            "creator_profile_url": creator_profile_url,
+            "creator_avatar": info.get("uploader_avatar") or info.get("channel_thumbnail"),
             "heights": heights}
+
+
+def list_creator_videos(username: str, start: int = 1, limit: int = 12) -> dict:
+    """Lista vídeos públicos de um perfil TikTok usando o extrator do yt-dlp."""
+    from yt_dlp import YoutubeDL
+
+    username = (username or "").strip().lstrip("@")
+    if not re.fullmatch(r"[A-Za-z0-9._]{2,30}", username):
+        raise ValueError("Não foi possível identificar um perfil TikTok válido.")
+    start = max(1, min(int(start), 500))
+    limit = max(1, min(int(limit), 24))
+    profile_url = f"https://www.tiktok.com/@{username}"
+    opts = {
+        "quiet": True,
+        "no_warnings": True,
+        "skip_download": True,
+        "extract_flat": "in_playlist",
+        "noplaylist": False,
+        "ignoreerrors": True,
+        "playliststart": start,
+        "playlistend": start + limit - 1,
+        "remote_components": ["ejs:github"],
+    }
+    with YoutubeDL(opts) as ydl:
+        info = ydl.extract_info(profile_url, download=False)
+
+    if not info:
+        raise RuntimeError("Não foi possível consultar os vídeos públicos desse perfil.")
+    entries = info.get("entries") or []
+    videos = []
+    for item in entries:
+        if not item:
+            continue
+        video_id = str(item.get("id") or "").strip()
+        page_url = item.get("webpage_url") or item.get("original_url") or item.get("url")
+        if not page_url or not str(page_url).startswith(("https://", "http://")):
+            if not video_id:
+                continue
+            page_url = f"https://www.tiktok.com/@{username}/video/{video_id}"
+        if "tiktok.com/" not in page_url.lower() or not video_id:
+            continue
+        videos.append({
+            "id": video_id,
+            "title": item.get("title") or "Vídeo do TikTok",
+            "url": page_url,
+            "thumbnail": item.get("thumbnail"),
+            "duration": item.get("duration"),
+            "uploader": item.get("uploader") or item.get("channel") or f"@{username}",
+            "platform": "tiktok",
+        })
+
+    return {
+        "creator": {
+            "username": username,
+            "name": info.get("uploader") or info.get("channel") or f"@{username}",
+            "profile_url": profile_url,
+            "avatar": info.get("uploader_avatar") or info.get("channel_thumbnail"),
+        },
+        "videos": videos,
+        "next_start": start + len(videos) if len(videos) == limit else None,
+    }
 
 
 def download_media(url: str, destination: str, media_type: str = "video",
