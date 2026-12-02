@@ -79,7 +79,7 @@ function mediaCard(media) {
   actions.className = "media-card-actions";
   const preview = document.createElement("button");
   preview.type = "button"; preview.className = "preview-button";
-  preview.append(icon("play"), document.createTextNode("Ouvir prévia"));
+  preview.append(icon("play"), document.createTextNode(media.platform === "tiktok" ? "Assistir vídeo" : "Ouvir prévia"));
   preview.addEventListener("click", () => showPreview(media));
   const prepare = document.createElement("button");
   prepare.type = "button"; prepare.className = "prepare-button";
@@ -180,7 +180,7 @@ function previewEmbed(media) {
       title: "Prévia do TikTok"
     };
   }
-  throw new Error("A prévia está disponível para YouTube e SoundCloud.");
+  throw new Error("A prévia está disponível para YouTube, SoundCloud e TikTok.");
 }
 function showPreview(media) {
   try {
