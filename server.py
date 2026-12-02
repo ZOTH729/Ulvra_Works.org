@@ -18,6 +18,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
+from io import BytesIO
 from urllib.parse import urlsplit
 
 from flask import Flask, jsonify, request, send_file, send_from_directory, session
@@ -54,6 +55,8 @@ login_attempts = {}
 executor = ThreadPoolExecutor(max_workers=MAX_ACTIVE_JOBS)
 jobs = {}
 jobs_lock = threading.RLock()
+ERASED_MODEL_LOCK = threading.Lock()
+ERASED_MODEL_SESSION = None
 
 
 
@@ -181,6 +184,70 @@ def portal_assets(filename):
 @app.get("/ErasedBackend/")
 def erased_backend_index():
     return send_from_directory(ROOT / "ErasedBackend", "index.html")
+
+
+@app.post("/api/erased/remove")
+def erased_remove_background():
+    global ERASED_MODEL_SESSION
+
+    upload = request.files.get("image")
+    if not upload or not upload.filename:
+        return jsonify({"error": "Selecione uma imagem para continuar."}), 400
+
+    image_data = upload.stream.read(15 * 1024 * 1024 + 1)
+    if not image_data:
+        return jsonify({"error": "O arquivo enviado está vazio."}), 400
+    if len(image_data) > 15 * 1024 * 1024:
+        return jsonify({"error": "A imagem ultrapassa o limite de 15 MB."}), 413
+
+    try:
+        with Image.open(BytesIO(image_data)) as source:
+            image_format = source.format
+            width, height = source.size
+            source.verify()
+        if image_format not in ("PNG", "JPEG", "WEBP"):
+            return jsonify({"error": "Formato não aceito. Envie PNG, JPG ou WEBP."}), 400
+        if width * height > 25_000_000:
+            return jsonify({"error": "A imagem possui resolução acima do limite de 25 megapixels."}), 400
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError, Image.DecompressionBombWarning):
+        return jsonify({"error": "O arquivo enviado não é uma imagem válida."}), 400
+
+    try:
+        from rembg import new_session, remove
+
+        # Uma sessão compartilhada evita baixar e carregar o modelo a cada imagem.
+        # O lock também impede duas inferências pesadas simultâneas neste servidor.
+        with ERASED_MODEL_LOCK:
+            if ERASED_MODEL_SESSION is None:
+                ERASED_MODEL_SESSION = new_session("isnet-general-use")
+            output = remove(image_data, session=ERASED_MODEL_SESSION)
+
+        with Image.open(BytesIO(output)) as result_image:
+            result_image.load()
+            if result_image.format != "PNG":
+                normalized = BytesIO()
+                result_image.convert("RGBA").save(normalized, format="PNG")
+                output = normalized.getvalue()
+
+        response = send_file(
+            BytesIO(output),
+            mimetype="image/png",
+            as_attachment=True,
+            download_name="imagem-sem-fundo.png",
+        )
+        response.headers["Cache-Control"] = "no-store"
+        return response
+    except ImportError:
+        app.logger.exception("Dependência rembg indisponível")
+        return jsonify({"error": "O mecanismo de remoção ainda não está instalado no servidor."}), 503
+    except Exception:
+        app.logger.exception("Falha na remoção de fundo")
+        return jsonify({"error": "Não foi possível remover o fundo desta imagem. Tente outra imagem."}), 500
+
+
+@app.get("/api/erased/health")
+def erased_health():
+    return jsonify({"status": "ok", "service": "Erased", "processor": "isnet-general-use"})
 
 
 @app.get("/abyssd")
