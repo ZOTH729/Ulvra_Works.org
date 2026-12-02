@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#090b10">
+    <meta name="description" content="Remova o fundo de imagens com o Erased.">
+    <title>Erased · Remoção de fundo</title>
+    <link rel="stylesheet" href="/ErasedBackend/style.css">
+</head>
+<body>
+    <header class="topbar">
+        <a class="brand" href="/">ULVRA <span>WORKS</span></a>
+        <span class="product-name">ERASED</span>
+    </header>
+
+    <main class="shell">
+        <section class="intro">
+            <p class="eyebrow">IMAGE BACKGROUND REMOVER</p>
+            <h1>O fundo sai.<br><span>O assunto fica.</span></h1>
+            <p class="intro-copy">Envie uma imagem e deixe o Erased separar automaticamente o objeto ou a pessoa do fundo.</p>
+        </section>
+
+        <section class="workspace" aria-label="Ferramenta de remoção de fundo">
+            <div class="upload-area" id="drop-area">
+                <input id="file-input" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+                <div class="upload-mark" aria-hidden="true">↑</div>
+                <h2>Solte sua imagem aqui</h2>
+                <p>ou selecione um arquivo do seu dispositivo</p>
+                <button class="button button-secondary" id="select-button" type="button">Selecionar imagem</button>
+                <small>PNG, JPG ou WEBP · até 15 MB</small>
+            </div>
+
+            <div class="file-line" id="file-line" hidden>
+                <span id="file-name"></span>
+                <button class="text-button" id="change-button" type="button">Trocar imagem</button>
+            </div>
+
+            <div class="status" id="status" role="status" aria-live="polite" hidden>
+                <span class="spinner" id="spinner"></span>
+                <span id="status-text"></span>
+            </div>
+
+            <div class="preview-grid" id="preview-grid" hidden>
+                <article class="preview-card">
+                    <div class="preview-heading"><span>ORIGINAL</span></div>
+                    <div class="preview-image"><img id="original-preview" alt="Imagem original enviada"></div>
+                </article>
+                <article class="preview-card">
+                    <div class="preview-heading"><span>SEM FUNDO</span><span class="ready-label" id="ready-label" hidden>PRONTO</span></div>
+                    <div class="preview-image checkerboard" id="result-stage">
+                        <div class="result-placeholder" id="result-placeholder">O resultado aparecerá aqui</div>
+                        <img id="result-preview" alt="Imagem processada com fundo transparente" hidden>
+                    </div>
+                </article>
+            </div>
+
+            <div class="actions" id="actions" hidden>
+                <button class="button button-primary" id="remove-button" type="button">Remover fundo</button>
+                <a class="button button-primary" id="download-button" hidden download="imagem-sem-fundo.png">Baixar PNG</a>
+                <button class="button button-secondary" id="reset-button" type="button">Nova imagem</button>
+            </div>
+            <p class="privacy-note">As imagens são processadas temporariamente e não ficam disponíveis em uma galeria pública.</p>
+        </section>
+    </main>
+
+    <footer><span>ERASED</span> · ULVRA WORKS · 2026</footer>
+    <script src="/ErasedBackend/app.js" defer></script>
+</body>
+</html>
