@@ -380,18 +380,21 @@ $("#inspectButton").addEventListener("click", async () => {
     state.creatorNextStart = null;
     state.creatorLoadedFor = null;
     state.creatorLoadFailed = false;
+    $("#resultsSection").hidden = true;
+    $("#resultsGrid").replaceChildren();
+    $("#resultsLoadMore")?.setAttribute("hidden", "");
     $("#creatorSection").hidden = true;
     $("#creatorVideos").replaceChildren();
     selectMedia(data.media);
-    renderLinkResults(
-      data.items && data.items.length ? data.items : [data.media],
-      data.items && data.items.length ? "Conteúdos do perfil ou playlist" : "Conteúdo do link",
-      data.items && data.items.length ? url : null,
-      data.next_start || null
-    );
-    if (state.creatorUsername) {
-      state.creatorLoadedFor = state.creatorUsername;
+    if (state.creatorProfileUrl || state.creatorUsername) {
+      state.creatorLoadedFor = state.creatorProfileUrl || state.creatorUsername;
       loadCreatorVideos(true);
+    } else {
+      $("#creatorSection").hidden = false;
+      $("#creatorName").textContent = data.media.uploader || "Criador";
+      $("#creatorUsername").textContent = "";
+      $("#creatorProfileLink").hidden = true;
+      $("#creatorVideos").replaceChildren(emptyState("Perfil não identificado", "A plataforma não forneceu o endereço público do criador."));
     }
   } catch (error) { toast(error.message); }
   finally { button.disabled = false; button.textContent = "Analisar link"; }
@@ -595,9 +598,9 @@ function creatorVideoCard(media) {
   card.append(makeCover(media, "creator-video-cover"));
 
   const title = document.createElement("h3");
-  title.textContent = media.title || "Vídeo do TikTok";
+  title.textContent = media.title || "Vídeo";
   const meta = document.createElement("p");
-  meta.textContent = [media.uploader || "TikTok", duration(media.duration)].filter(Boolean).join(" · ");
+  meta.textContent = [media.uploader || "Criador", duration(media.duration)].filter(Boolean).join(" · ");
 
   const playHint = document.createElement("span");
   playHint.className = "creator-play-hint";
@@ -605,15 +608,14 @@ function creatorVideoCard(media) {
   card.append(playHint);
 
   card.addEventListener("pointerenter", (event) => {
-    if (event.pointerType === "touch" || creatorExpanded && event.pointerType === "touch") return;
+    if (event.pointerType === "touch") return;
     if (!card.classList.contains("is-playing")) setCreatorVideoPreview(card, media, false);
   });
   card.addEventListener("pointerleave", () => {
     if (!card.classList.contains("is-playing")) clearCreatorVideoPreview(card);
   });
   card.addEventListener("click", (event) => {
-    if (event.target.closest("button")) return;
-    event.preventDefault();
+    if (event.target.closest("button, iframe")) return;
     setCreatorVideoPreview(card, media, true);
   });
 
@@ -621,36 +623,33 @@ function creatorVideoCard(media) {
   button.type = "button";
   button.className = "prepare-button creator-download-button";
   button.append(icon("download"), document.createTextNode("Preparar vídeo"));
-  button.addEventListener("click", () => {
-    selectMedia({
-      ...media,
-      creator_username: state.creatorUsername
-    });
-  });
+  button.addEventListener("click", () => selectMedia({
+    ...media,
+    creator_username: state.creatorUsername,
+    creator_profile_url: state.creatorProfileUrl
+  }));
 
   card.append(title, meta, button);
   return card;
 }
 
 function clearCreatorVideoPreview(card) {
-  const frame = card.querySelector(".creator-preview-frame");
-  if (frame) frame.remove();
-  card.classList.remove("is-previewing");
+  card.querySelector(".creator-preview-frame")?.remove();
+  card.classList.remove("is-previewing", "is-playing");
 }
 
 function setCreatorVideoPreview(card, media, withSound) {
-  const videoId = String(media.id || "");
-  if (!/^\d{8,25}$/.test(videoId)) {
-    if (withSound) toast("Não foi possível abrir o player deste vídeo.");
+  let embed;
+  try {
+    embed = previewEmbed(media, withSound);
+  } catch (error) {
+    if (withSound) toast(error.message);
     return;
   }
 
   if (withSound) {
     $("#creatorVideos").querySelectorAll(".creator-video-card").forEach((other) => {
-      if (other !== card) {
-        other.classList.remove("is-playing");
-        clearCreatorVideoPreview(other);
-      }
+      if (other !== card) clearCreatorVideoPreview(other);
     });
   }
 
@@ -659,15 +658,9 @@ function setCreatorVideoPreview(card, media, withSound) {
   clearCreatorVideoPreview(card);
 
   const frame = document.createElement("iframe");
-  const params = new URLSearchParams({
-    autoplay: "1",
-    muted: withSound ? "0" : "1",
-    controls: withSound ? "1" : "0",
-    loop: "1"
-  });
   frame.className = "creator-preview-frame";
-  frame.src = "https://www.tiktok.com/player/v1/" + encodeURIComponent(videoId) + "?" + params.toString();
-  frame.title = withSound ? "Vídeo do TikTok com som" : "Prévia silenciosa do TikTok";
+  frame.src = embed.src;
+  frame.title = embed.title;
   frame.allow = "autoplay; encrypted-media; picture-in-picture";
   frame.allowFullscreen = true;
   frame.loading = "eager";
@@ -827,7 +820,7 @@ function refreshCreatorCarousel() {
 }
 
 async function loadCreatorVideos(reset = false) {
-  if (!state.creatorUsername || state.creatorLoading) return;
+  if ((!state.creatorProfileUrl && !state.creatorUsername) || state.creatorLoading) return;
   const section = $("#creatorSection");
   const list = $("#creatorVideos");
   const moreButton = $("#creatorLoadMore");
@@ -839,12 +832,13 @@ async function loadCreatorVideos(reset = false) {
   moreButton.textContent = "Carregando...";
   if (reset) {
     list.replaceChildren();
-    list.append(emptyState("Buscando vídeos do criador", "Consultando os vídeos públicos disponíveis."));
+    list.append(emptyState("Buscando vídeos do criador", "Consultando as publicações públicas disponíveis."));
   }
 
   try {
     const params = new URLSearchParams({
-      username: state.creatorUsername,
+      profile_url: state.creatorProfileUrl || "",
+      username: state.creatorUsername || "",
       start: String(start),
       limit: "12"
     });
@@ -852,10 +846,10 @@ async function loadCreatorVideos(reset = false) {
     const creator = data.creator || {};
     const profileUrl = creator.profile_url || state.creatorProfileUrl;
 
-    $("#creatorName").textContent = creator.name || ("@" + state.creatorUsername);
-    $("#creatorUsername").textContent = "@" + state.creatorUsername;
+    $("#creatorName").textContent = creator.name || state.creatorUsername || "Criador";
+    $("#creatorUsername").textContent = creator.username ? "@" + creator.username : "";
     const profileLink = $("#creatorProfileLink");
-    if (profileUrl && /^https:\/\/www\.tiktok\.com\/@[A-Za-z0-9._]+$/i.test(profileUrl)) {
+    if (profileUrl && /^https:\/\//i.test(profileUrl)) {
       profileLink.href = profileUrl;
       profileLink.hidden = false;
     } else {
@@ -875,16 +869,21 @@ async function loadCreatorVideos(reset = false) {
     if (reset) list.replaceChildren();
     const videos = (data.videos || []).filter((item) => !state.selected || String(item.id) !== String(state.selected.id));
     if (!videos.length && reset) {
-      list.append(emptyState("Nenhum vídeo encontrado", "Esse perfil não retornou outros vídeos públicos."));
+      list.append(emptyState(
+        "Nenhum outro vídeo disponível",
+        data.message || "A plataforma não disponibilizou outras publicações públicas para este perfil."
+      ));
     } else {
       videos.forEach((item) => {
-        item.creator_username = state.creatorUsername;
+        item.creator_username = creator.username || state.creatorUsername;
+        item.creator_profile_url = profileUrl;
         list.append(creatorVideoCard(item));
       });
       refreshCreatorCarousel();
     }
     state.creatorNextStart = data.next_start || null;
     moreButton.hidden = !state.creatorNextStart;
+    moreButton.textContent = "Carregar mais vídeos";
     if (reset) section.scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (error) {
     if (reset) list.replaceChildren(emptyState("Não foi possível carregar o perfil", error.message));
