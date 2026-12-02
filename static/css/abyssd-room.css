@@ -1,0 +1,11 @@
+:root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,sans-serif;background:#070b13;color:#dce8f8}
+*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#070b13}body{min-width:320px}
+.room-stage{position:fixed;inset:0;overflow:hidden;background:#070b13}#roomCanvas{display:block;width:100%;height:100%;outline:0;touch-action:none}
+.room-brand{position:fixed;top:26px;left:30px;display:flex;align-items:center;gap:10px;color:#dce8f8;font-size:13px;font-weight:800;letter-spacing:2px;pointer-events:none;text-shadow:0 0 18px rgba(55,145,255,.22)}
+.room-brand-mark{display:grid;place-items:center;width:30px;height:30px;border:1px solid rgba(79,157,255,.55);border-radius:8px;background:rgba(17,39,68,.55);color:#8fc5ff;font-size:21px;letter-spacing:-1px}
+.room-brand-dot{color:#4d9cff}.room-brand small{margin-left:10px;padding-left:12px;border-left:1px solid rgba(112,151,199,.24);color:rgba(164,190,224,.48);font-size:8px;font-weight:600;letter-spacing:1.5px}
+.room-crosshair{position:fixed;left:50%;top:50%;width:5px;height:5px;border:1px solid rgba(151,199,255,.55);border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;opacity:.45}
+.room-hint{position:fixed;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:calc(100vw - 30px);padding:10px 14px;border:1px solid rgba(91,139,199,.17);border-radius:5px;background:rgba(5,11,20,.58);color:rgba(177,202,232,.55);font-size:8px;font-weight:650;letter-spacing:1.25px;text-align:center;pointer-events:none;backdrop-filter:blur(10px)}
+.room-hint span{padding:0 7px;color:#438fe8}.room-status{position:fixed;right:30px;top:31px;color:rgba(107,174,255,.62);font-size:8px;font-weight:650;letter-spacing:1.6px;pointer-events:none}
+.room-status:before{content:"";display:inline-block;width:5px;height:5px;margin:0 8px 1px 0;border-radius:50%;background:#398be9;box-shadow:0 0 12px #398be9}
+@media(max-width:600px){.room-brand{top:18px;left:17px;font-size:11px}.room-brand-mark{width:27px;height:27px}.room-brand small{display:none}.room-status{top:25px;right:17px;font-size:7px}.room-hint{bottom:max(14px,env(safe-area-inset-bottom));font-size:7px;letter-spacing:.7px;padding:9px 10px}.room-hint span{padding:0 3px}}
