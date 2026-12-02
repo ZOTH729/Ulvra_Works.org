@@ -180,10 +180,6 @@ def portal_assets(filename):
 def abyssd_index():
     return send_from_directory(ROOT / "abyssd", "index.html")
 
-@app.get("/abyssd/room")
-def abyssd_room_page():
-    return send_from_directory(ROOT / "abyssd", "room.html")
-
 
 
 def load_admin_auth():
