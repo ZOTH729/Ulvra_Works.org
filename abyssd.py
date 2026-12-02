@@ -817,7 +817,7 @@ def inspect_media(url: str) -> dict:
     if platform in ("youtube", "soundcloud", "instagram") and not creator_profile_url:
         candidates = (
             uploader_url, info.get("channel_url"), info.get("owner_url"),
-            info.get("artist_url"), info.get("webpage_url")
+            info.get("artist_url")
         )
         for candidate in candidates:
             candidate = str(candidate or "").strip()
