@@ -128,8 +128,15 @@ async function processImage() {
     const endpoint = mode === "remove" ? "/api/erased/remove" : "/api/erased/upscale";
     if (mode === "upscale") formData.append("scale", upscaleScale.value);
 
+    const controller = new AbortController();
+    const requestTimeout = setTimeout(() => controller.abort(), 180000);
+
     try {
-        const response = await fetch(endpoint, { method: "POST", body: formData });
+        const response = await fetch(endpoint, {
+            method: "POST",
+            body: formData,
+            signal: controller.signal
+        });
         if (!response.ok) {
             let message = "Não foi possível processar a imagem.";
             try {
@@ -157,7 +164,17 @@ async function processImage() {
         setStatus(error.message || "Ocorreu um erro durante o processamento.");
         processButton.disabled = false;
         processButton.textContent = "Tentar novamente";
+    } catch (error) {
+        if (error.name === "AbortError") {
+            setStatus("O processamento excedeu 3 minutos. O servidor pode estar baixando o modelo ou sem memória suficiente. Verifique o terminal do servidor.");
+        } else {
+            setStatus(error.message || "Ocorreu um erro durante o processamento.");
+        }
+        processButton.hidden = false;
+        processButton.disabled = false;
+        processButton.textContent = "Tentar novamente";
     } finally {
+        clearTimeout(requestTimeout);
         busy = false;
     }
 }
