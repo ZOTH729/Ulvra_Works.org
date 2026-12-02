@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#090b10">
-    <meta name="description" content="Remova o fundo de imagens com o Erased.">
-    <title>Erased · Remoção de fundo</title>
+    <meta name="description" content="Remova fundos e melhore a qualidade de imagens com o Erased.">
+    <title>Erased · Ferramentas de imagem</title>
     <link rel="stylesheet" href="/ErasedBackend/style.css">
 </head>
 <body>
@@ -16,12 +16,33 @@
 
     <main class="shell">
         <section class="intro">
-            <p class="eyebrow">IMAGE BACKGROUND REMOVER</p>
-            <h1>O fundo sai.<br><span>O assunto fica.</span></h1>
-            <p class="intro-copy">Envie uma imagem e deixe o Erased separar automaticamente o objeto ou a pessoa do fundo.</p>
+            <p class="eyebrow">IMAGE PROCESSING</p>
+            <h1>Suas imagens.<br><span>Mais possibilidades.</span></h1>
+            <p class="intro-copy">Remova fundos ou aumente a resolução com inteligência artificial.</p>
         </section>
 
-        <section class="workspace" aria-label="Ferramenta de remoção de fundo">
+        <nav class="tool-switch" aria-label="Ferramentas do Erased">
+            <button class="tool-tab active" id="mode-remove" type="button" aria-pressed="true">
+                <span class="tool-icon" aria-hidden="true">◩</span>
+                <span><strong>Remover fundo</strong><small>Recorte inteligente</small></span>
+            </button>
+            <button class="tool-tab" id="mode-upscale" type="button" aria-pressed="false">
+                <span class="tool-icon" aria-hidden="true">↗</span>
+                <span><strong>Melhorar qualidade</strong><small>Aumentar resolução</small></span>
+            </button>
+        </nav>
+
+        <section class="workspace" aria-label="Ferramenta de processamento de imagem">
+            <div class="mode-description" id="mode-description">Envie uma imagem para separar o objeto ou a pessoa do fundo.</div>
+            <div class="upscale-options" id="upscale-options" hidden>
+                <label for="upscale-scale">Ampliação</label>
+                <select id="upscale-scale">
+                    <option value="2">2× · Equilibrada</option>
+                    <option value="4">4× · Máxima</option>
+                </select>
+                <small>O modelo trabalha em 4×. A opção 2× reduz o resultado mantendo o refinamento.</small>
+            </div>
+
             <div class="upload-area" id="drop-area">
                 <input id="file-input" type="file" accept="image/png,image/jpeg,image/webp" hidden>
                 <div class="upload-mark" aria-hidden="true">↑</div>
@@ -47,17 +68,17 @@
                     <div class="preview-image"><img id="original-preview" alt="Imagem original enviada"></div>
                 </article>
                 <article class="preview-card">
-                    <div class="preview-heading"><span>SEM FUNDO</span><span class="ready-label" id="ready-label" hidden>PRONTO</span></div>
+                    <div class="preview-heading"><span id="result-heading">SEM FUNDO</span><span class="ready-label" id="ready-label" hidden>PRONTO</span></div>
                     <div class="preview-image checkerboard" id="result-stage">
                         <div class="result-placeholder" id="result-placeholder">O resultado aparecerá aqui</div>
-                        <img id="result-preview" alt="Imagem processada com fundo transparente" hidden>
+                        <img id="result-preview" alt="Imagem processada" hidden>
                     </div>
                 </article>
             </div>
 
             <div class="actions" id="actions" hidden>
-                <button class="button button-primary" id="remove-button" type="button">Remover fundo</button>
-                <a class="button button-primary" id="download-button" hidden download="imagem-sem-fundo.png">Baixar PNG</a>
+                <button class="button button-primary" id="process-button" type="button">Remover fundo</button>
+                <a class="button button-primary" id="download-button" hidden download="imagem-processada.png">Baixar PNG</a>
                 <button class="button button-secondary" id="reset-button" type="button">Nova imagem</button>
             </div>
             <p class="privacy-note">As imagens são processadas temporariamente e não ficam disponíveis em uma galeria pública.</p>
