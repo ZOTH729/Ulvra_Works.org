@@ -964,6 +964,8 @@ html:has(.abyssd-room) .main-content{display:none!important}
 .abyssd-room:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.88),transparent 23%,transparent 75%,rgba(0,0,0,.92)),radial-gradient(ellipse at 50% 100%,rgba(32,91,160,.13),transparent 58%)}
 .abyssd-room:after{content:"";position:absolute;inset:0;z-index:4;pointer-events:none;box-shadow:inset 0 0 150px 45px #000;opacity:.72}
 .abyssd-room-perspective{position:absolute;inset:0;perspective:1050px;perspective-origin:50% 48%;overflow:hidden}
+.abyssd-room,.abyssd-room-perspective,.abyssd-room-world,.abyssd-room-wall,.abyssd-room-panel{pointer-events:auto}
+.abyssd-room button,.abyssd-room input,.abyssd-room select{position:relative;z-index:3;pointer-events:auto;touch-action:manipulation}
 .abyssd-room-world{position:absolute;inset:0;transform-style:preserve-3d;transform:rotateY(var(--room-yaw));transition:transform 1.45s cubic-bezier(.2,.72,.18,1);will-change:transform}
 .abyssd-room-wall{position:absolute;left:50%;top:50%;width:min(1220px,94vw);height:min(850px,90vh);transform-style:preserve-3d;backface-visibility:hidden}
 .room-front{transform:translate(-50%,-50%) translateZ(-610px)}
