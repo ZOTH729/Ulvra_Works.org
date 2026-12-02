@@ -1,7 +1,23 @@
-import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js";
 const canvas=document.querySelector("#roomCanvas");
 const status=document.querySelector("#roomStatus");
 const hint=document.querySelector("#roomHint");
+function setStatus(message){if(status)status.textContent=message;}
+async function loadThree(){
+  const sources=[
+    "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+    "https://unpkg.com/three@0.180.0/build/three.module.js"
+  ];
+  let lastError;
+  for(const source of sources){
+    try{return await import(source);}
+    catch(error){lastError=error;console.warn("[Abyssd] Falha ao carregar Three.js:",source,error);}
+  }
+  throw lastError||new Error("Não foi possível carregar o Three.js.");
+}
+async function startRoom(){
+try{
+setStatus("LOADING 3D ENGINE");
+const THREE=await loadThree();
 if(!canvas) throw new Error("Canvas 3D não encontrado.");
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x070b13);
@@ -54,4 +70,12 @@ camera.position.x=THREE.MathUtils.clamp(camera.position.x,-hw+.48,hw-.48);camera
 renderer.render(scene,camera);}
 animate();
 window.addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.setSize(innerWidth,innerHeight);});
-status.textContent="WEBGL / ROOM READY";
+setStatus("WEBGL / ROOM READY");
+}catch(error){
+  console.error("[Abyssd] Falha na inicialização da sala:",error);
+  const detail=error&&error.message?error.message:String(error);
+  setStatus("ROOM ERROR: "+detail.slice(0,110));
+  if(hint)hint.textContent="FALHA AO INICIAR O AMBIENTE 3D · ABRA O CONSOLE (F12)";
+}
+}
+startRoom();
