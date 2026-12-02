@@ -560,7 +560,11 @@ def api_inspect():
                 if profile_match:
                     media["creator_username"] = profile_match.group(1)
                     media["creator_profile_url"] = f"https://www.tiktok.com/@{profile_match.group(1)}"
-            return jsonify({"media": media, "items": collection_items})
+            return jsonify({
+                "media": media,
+                "items": collection_items,
+                "next_start": 13 if len(collection_items) == 12 else None,
+            })
         return jsonify({"media": inspect_media(url), "items": []})
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
@@ -575,8 +579,13 @@ def api_link_collection():
     data = request.get_json(silent=True) or {}
     try:
         url = validate_media_url(data.get("url", ""))
-        items = list_media_from_url(url, limit=12)
-        return jsonify({"items": items, "count": len(items)})
+        start = max(1, int(data.get("start", 1)))
+        items = list_media_from_url(url, limit=12, start=start)
+        return jsonify({
+            "items": items,
+            "count": len(items),
+            "next_start": start + len(items) if len(items) == 12 else None,
+        })
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     except Exception:
