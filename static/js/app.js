@@ -91,12 +91,10 @@ function mediaCard(media) {
 }
 async function search(query) {
   const platform = $("#searchPlatform").value;
-  if (platform === "tiktok" || platform === "instagram") {
-    const target = platform === "tiktok"
-      ? "https://www.tiktok.com/search?q=" + encodeURIComponent(query)
-      : "https://www.instagram.com/explore/search/keyword/?q=" + encodeURIComponent(query);
+  if (platform === "instagram") {
+    const target = "https://www.instagram.com/explore/search/keyword/?q=" + encodeURIComponent(query);
     window.open(target, "_blank", "noopener,noreferrer");
-    toast("A pesquisa foi aberta em outra aba.");
+    toast("A pesquisa do Instagram foi aberta em outra aba.");
     return;
   }
   $("#resultsSection").hidden = false;
@@ -107,7 +105,7 @@ async function search(query) {
     const data = await api("/api/search?q=" + encodeURIComponent(query) + "&platform=" + encodeURIComponent(platform));
     $("#resultsTitle").textContent = "Resultados";
     $("#resultCount").textContent = data.results.length + " encontrados";
-    $("#resultsTitle").textContent = platform === "all" ? "YouTube e SoundCloud" : (platform === "youtube" ? "YouTube" : "SoundCloud");
+    $("#resultsTitle").textContent = platform === "all" ? "YouTube e SoundCloud" : (platform === "youtube" ? "YouTube" : (platform === "tiktok" ? "TikTok" : "SoundCloud"));
     if (!data.results.length) {
       $("#resultsGrid").append(emptyState("Nenhum resultado encontrado", "Tente outro termo de pesquisa."));
       return;
@@ -172,6 +170,15 @@ function previewEmbed(media) {
     const src = "https://w.soundcloud.com/player/?url=" + encodeURIComponent(media.url) +
       "&color=%238b5cf6&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=true&visual=true";
     return { src, title: "Prévia do SoundCloud" };
+  }
+  if (host === "tiktok.com") {
+    const match = parsed.pathname.match(/\/video\/(\d{8,25})/);
+    const id = String(media.id || (match && match[1]) || "");
+    if (!/^\d{8,25}$/.test(id)) throw new Error("Não foi possível identificar esse vídeo do TikTok.");
+    return {
+      src: "https://www.tiktok.com/player/v1/" + encodeURIComponent(id) + "?autoplay=0&muted=1&controls=1",
+      title: "Prévia do TikTok"
+    };
   }
   throw new Error("A prévia está disponível para YouTube e SoundCloud.");
 }
