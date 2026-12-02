@@ -31,10 +31,11 @@
         </div>
         <div class="search-box">
         <label class="search-platform-field" for="searchPlatform">Pesquisar em<select id="searchPlatform"><option value="all">Todas as plataformas</option><option value="youtube">YouTube</option><option value="soundcloud">SoundCloud</option><option value="tiktok">TikTok</option><option value="instagram">Instagram</option></select></label>
-        <form class="search-panel" id="searchForm">
+        <div class="search-status-warning" role="status"><strong>Pesquisa por termo temporariamente inativa</strong><span>Estamos corrigindo essa função. Recomendamos usar links diretos.</span></div>
+        <form class="search-panel is-disabled" id="searchForm" aria-disabled="true">
           <span class="search-symbol">⌕</span>
-          <input id="searchInput" type="search" placeholder="Pesquisar músicas, vídeos, criadores..." autocomplete="off" maxlength="160">
-          <button class="search-submit" type="submit">Pesquisar <span>→</span></button>
+          <input id="searchInput" type="search" placeholder="Pesquisa por termo indisponível no momento" autocomplete="off" maxlength="160" disabled>
+          <button class="search-submit" type="submit" disabled>Indisponível</button>
         </form>
         <div class="url-row"><span class="url-hint">LINK DIRETO</span><input id="urlInput" type="url" placeholder="Cole um link do YouTube, SoundCloud, TikTok ou Instagram"><button class="url-submit" id="inspectButton" type="button">Analisar link</button></div>
         </div>
