@@ -901,3 +901,5 @@ body.music-gate-open { overflow: hidden; }
  .results-carousel.is-expanded .result-media-card{width:auto}
 }
 @media(prefers-reduced-motion:reduce){.result-media-card,.results-carousel-controls button{transition:none}}
+
+.result-media-card.is-audio-preview .result-preview-frame{pointer-events:auto}
