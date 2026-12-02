@@ -16,7 +16,9 @@ import sys
 import threading
 import time
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlencode
+from urllib.request import Request, urlopen
+from xml.etree import ElementTree
 
 # ═══════════════════════════════════════════════════════════
 #  PALETA ABISSD
@@ -644,6 +646,74 @@ def search_media(query: str, limit: int = 12, platform: str = "all") -> list[dic
     if not results and errors:
         raise RuntimeError("Não foi possível consultar as plataformas selecionadas.")
     return results[:max(1, min(limit, 20))]
+
+def search_tiktok_videos(query: str, limit: int = 12) -> list[dict]:
+    """Pesquisa vídeos públicos do TikTok indexados pelo Bing RSS.
+
+    Não usa API privada do TikTok. A cobertura depende da indexação pública
+    do mecanismo de busca e pode variar entre consultas.
+    """
+    query = (query or "").strip()
+    if len(query) < 2 or len(query) > 160:
+        raise ValueError("A pesquisa deve ter entre 2 e 160 caracteres.")
+    limit = max(1, min(int(limit), 12))
+
+    search_query = f"site:tiktok.com {query}"
+    params = urlencode({"q": search_query, "format": "rss", "mkt": "pt-BR"})
+    request = Request(
+        f"https://www.bing.com/search?{params}",
+        headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/126 Safari/537.36",
+                 "Accept": "application/rss+xml, application/xml, text/xml"},
+    )
+    with urlopen(request, timeout=15) as response:
+        feed = ElementTree.fromstring(response.read())
+
+    candidates = []
+    seen = set()
+    for item in feed.findall(".//item"):
+        link = (item.findtext("link") or "").strip()
+        title = (item.findtext("title") or "Vídeo do TikTok").strip()
+        parsed = urlsplit(link)
+        host = (parsed.hostname or "").lower().rstrip(".")
+        match = re.search(r"/@([A-Za-z0-9._]{2,30})/video/(\\d{8,25})", parsed.path)
+        if (host not in ("tiktok.com", "www.tiktok.com") or not match
+                or link in seen):
+            continue
+        seen.add(link)
+        candidates.append((link, title, match.group(1), match.group(2)))
+        if len(candidates) >= limit:
+            break
+
+    from yt_dlp import YoutubeDL
+    results = []
+    opts = {
+        "quiet": True, "no_warnings": True, "noplaylist": True,
+        "skip_download": True, "socket_timeout": 12,
+        "remote_components": ["ejs:github"],
+    }
+    with YoutubeDL(opts) as ydl:
+        for link, rss_title, username, video_id in candidates:
+            item = {
+                "id": video_id, "title": rss_title, "url": link,
+                "thumbnail": None, "duration": None, "uploader": f"@{username}",
+                "creator_username": username,
+                "creator_profile_url": f"https://www.tiktok.com/@{username}",
+                "platform": "tiktok",
+            }
+            try:
+                info = ydl.extract_info(link, download=False)
+                if info:
+                    item.update({
+                        "title": info.get("title") or item["title"],
+                        "thumbnail": info.get("thumbnail"),
+                        "duration": info.get("duration"),
+                        "uploader": info.get("uploader") or info.get("channel") or item["uploader"],
+                    })
+            except Exception:
+                pass
+            results.append(item)
+    return results
+
 
 def inspect_media(url: str) -> dict:
     """Obtém metadados e resoluções disponíveis de uma URL individual."""
