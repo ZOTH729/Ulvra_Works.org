@@ -697,7 +697,6 @@ def list_creator_videos(username: str, start: int = 1, limit: int = 12) -> dict:
         "quiet": True,
         "no_warnings": True,
         "skip_download": True,
-        "extract_flat": "in_playlist",
         "noplaylist": False,
         "ignoreerrors": True,
         "playliststart": start,
@@ -724,11 +723,19 @@ def list_creator_videos(username: str, start: int = 1, limit: int = 12) -> dict:
         host = (parsed_url.hostname or "").lower().rstrip(".")
         if (host != "tiktok.com" and not host.endswith(".tiktok.com")) or not video_id:
             continue
+        thumbnails = item.get("thumbnails") or []
+        thumbnail = item.get("thumbnail")
+        if not thumbnail and thumbnails:
+            thumbnail = next(
+                (entry.get("url") for entry in reversed(thumbnails)
+                 if isinstance(entry, dict) and entry.get("url")),
+                None,
+            )
         videos.append({
             "id": video_id,
             "title": item.get("title") or "Vídeo do TikTok",
             "url": page_url,
-            "thumbnail": item.get("thumbnail"),
+            "thumbnail": thumbnail,
             "duration": item.get("duration"),
             "uploader": item.get("uploader") or item.get("channel") or f"@{username}",
             "platform": "tiktok",
