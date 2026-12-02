@@ -818,6 +818,84 @@ def inspect_media(url: str) -> dict:
             "heights": heights}
 
 
+
+def list_media_from_url(url: str, limit: int = 12) -> list[dict]:
+    """Lista itens públicos de uma playlist, canal ou perfil suportado."""
+    from yt_dlp import YoutubeDL
+
+    parsed = urlsplit(url)
+    host = (parsed.hostname or "").lower().removeprefix("www.")
+    path = parsed.path.rstrip("/")
+    is_collection = (
+        (host in ("youtube.com", "m.youtube.com") and
+         (parsed.query and "list" in dict(part.split("=", 1) for part in parsed.query.split("&") if "=" in part)
+          or path.startswith(("/@", "/channel/", "/c/", "/user/"))))
+        or (host.endswith("soundcloud.com") and
+            (path.count("/") <= 1 or "/sets/" in path))
+        or (host.endswith("tiktok.com") and path.startswith("/@") and "/video/" not in path)
+        or (host.endswith("instagram.com") and path.count("/") == 1 and path not in ("/p", "/reel"))
+    )
+    if not is_collection:
+        return []
+
+    opts = {
+        "quiet": True, "no_warnings": True, "skip_download": True,
+        "noplaylist": False, "ignoreerrors": True,
+        "extract_flat": "in_playlist", "playlistend": max(1, min(int(limit), 24)),
+        "socket_timeout": 15, "remote_components": ["ejs:github"],
+    }
+    with YoutubeDL(opts) as ydl:
+        info = ydl.extract_info(url, download=False)
+
+    if not info:
+        return []
+    entries = info.get("entries")
+    if entries is None:
+        entries = [info]
+
+    platform = (
+        "youtube" if "youtube" in host or host == "youtu.be"
+        else "soundcloud" if "soundcloud.com" in host
+        else "tiktok" if "tiktok.com" in host
+        else "instagram"
+    )
+    items = []
+    seen = set()
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        item_id = str(entry.get("id") or "").strip()
+        item_url = entry.get("webpage_url") or entry.get("original_url") or entry.get("url")
+        if item_url and not str(item_url).startswith(("https://", "http://")):
+            if platform == "youtube" and item_id:
+                item_url = f"https://www.youtube.com/watch?v={item_id}"
+            elif platform == "tiktok" and item_id:
+                username = str(entry.get("uploader_id") or "").lstrip("@")
+                if re.fullmatch(r"[A-Za-z0-9._]{2,30}", username):
+                    item_url = f"https://www.tiktok.com/@{username}/video/{item_id}"
+        if not item_url or not item_id or item_id in seen:
+            continue
+        item_host = (urlsplit(str(item_url)).hostname or "").lower()
+        if not any(item_host == d or item_host.endswith("." + d) for d in
+                   ("youtube.com", "youtu.be", "soundcloud.com", "tiktok.com", "instagram.com")):
+            continue
+        seen.add(item_id)
+        thumbs = entry.get("thumbnails") or []
+        thumbnail = entry.get("thumbnail")
+        if not thumbnail and thumbs:
+            thumbnail = next((x.get("url") for x in reversed(thumbs)
+                              if isinstance(x, dict) and x.get("url")), None)
+        items.append({
+            "id": item_id, "title": entry.get("title") or "Sem título",
+            "url": str(item_url), "thumbnail": thumbnail,
+            "duration": entry.get("duration"),
+            "uploader": entry.get("uploader") or entry.get("channel") or info.get("uploader") or "Canal desconhecido",
+            "platform": platform,
+        })
+        if len(items) >= limit:
+            break
+    return items
+
 def list_creator_videos(username: str, start: int = 1, limit: int = 12) -> dict:
     """Lista vídeos públicos de um perfil TikTok usando o extrator do yt-dlp."""
     from yt_dlp import YoutubeDL
