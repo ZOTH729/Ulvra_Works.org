@@ -7,7 +7,7 @@ const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x070b13);
 scene.fog=new THREE.FogExp2(0x070b13,.025);
 const camera=new THREE.PerspectiveCamera(74,innerWidth/innerHeight,.08,90);
-camera.position.set(0,1.68,6.1);camera.rotation.order="YXZ";
+camera.position.set(0,1.68,4.5);camera.rotation.order="YXZ";
 const renderer=new THREE.WebGLRenderer({canvas,antialias:devicePixelRatio<2,powerPreference:"high-performance"});
 renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.setSize(innerWidth,innerHeight);
 renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.82;
@@ -19,7 +19,7 @@ wall:new THREE.MeshStandardMaterial({color:0x0d1726,roughness:.91,metalness:.12}
 side:new THREE.MeshStandardMaterial({color:0x0a1422,roughness:.9,metalness:.12}),
 trim:new THREE.MeshStandardMaterial({color:0x14243a,roughness:.58,metalness:.42}),
 glow:new THREE.MeshBasicMaterial({color:0x2369ad})};
-const W=12,H=5.6,D=16,hw=W/2,hd=D/2;
+const W=12,H=5.6,D=12,hw=W/2,hd=D/2;
 function box(w,h,d,m,x,y,z){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.receiveShadow=true;room.add(o);return o;}
 box(W,.22,D,mat.floor,0,-.11,0);box(W,.18,D,mat.ceiling,0,H+.09,0);
 box(W,H,.2,mat.wall,0,H/2,-hd);box(W,H,.2,mat.wall,0,H/2,hd);
@@ -29,11 +29,11 @@ box(W-.25,.045,.045,mat.trim,0,.12,-hd+.13);box(W-.25,.045,.045,mat.trim,0,.12,h
 box(.045,.045,D-.25,mat.trim,-hw+.13,.12,0);box(.045,.045,D-.25,mat.trim,hw-.13,.12,0);
 const grid=new THREE.GridHelper(W,24,0x1b3b5e,0x14283e);grid.position.y=.008;grid.material.transparent=true;grid.material.opacity=.19;room.add(grid);
 scene.add(new THREE.HemisphereLight(0x294568,0x03060b,.42),new THREE.AmbientLight(0x7895b8,.12));
-const front=new THREE.PointLight(0x2679d4,34,10,2);front.position.set(0,3.8,-6.7);scene.add(front);
+const front=new THREE.PointLight(0x2679d4,34,10,2);front.position.set(0,3.8,-5.45);scene.add(front);
 const left=new THREE.PointLight(0x123e75,17,8,2);left.position.set(-5.1,2.7,-1.8);scene.add(left);
 const right=new THREE.PointLight(0x174d87,12,7,2);right.position.set(5.1,2.2,1.2);scene.add(right);
 function strip(w,h,d,x,y,z){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat.glow);o.position.set(x,y,z);room.add(o);}
-strip(2.4,.018,.035,0,4.92,-7.87);strip(.025,1.7,.025,-5.87,2.7,-3.6);strip(.025,1.7,.025,5.87,2.7,3.6);
+strip(2.4,.018,.035,0,4.92,-5.86);strip(.025,1.7,.025,-5.86,2.7,-3.6);strip(.025,1.7,.025,5.86,2.7,3.6);
 let yaw=0,pitch=0,locked=false,dragging=false,lastX=0,lastY=0;
 const touch=matchMedia("(pointer:coarse)").matches;
 const keys=new Set(),speed=3;
