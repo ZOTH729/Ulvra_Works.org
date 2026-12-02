@@ -98,6 +98,20 @@ function selectFile(file) {
 
 async function processImage() {
     if (!selectedFile || busy) return;
+
+    // O modelo Real-ESRGAN tem um limite temporário para proteger a memória do servidor.
+    if (mode === "upscale") {
+        const width = originalPreview.naturalWidth;
+        const height = originalPreview.naturalHeight;
+        const pixels = width * height;
+        if (width && height && pixels > 500000) {
+            setStatus(
+                `Imagem com ${width} × ${height} (${pixels.toLocaleString("pt-BR")} pixels). O limite atual do melhoramento é de 500.000 pixels. Reduza a resolução da imagem e tente novamente.`
+            );
+            return;
+        }
+    }
+
     busy = true;
     processButton.disabled = true;
     processButton.textContent = "Processando...";
