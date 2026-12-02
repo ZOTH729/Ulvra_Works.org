@@ -310,8 +310,8 @@ $("#inspectButton").addEventListener("click", async () => {
     $("#creatorSection").hidden = true;
     $("#creatorVideos").replaceChildren();
     selectMedia(data.media);
-    renderLinkResults([data.media]);
-    loadLinkCollection(url, data.media);
+    renderLinkResults(data.items && data.items.length ? data.items : [data.media],
+      data.items && data.items.length ? "Conteúdos do perfil ou playlist" : "Conteúdo do link");
     if (state.creatorUsername) {
       state.creatorLoadedFor = state.creatorUsername;
       loadCreatorVideos(true);
