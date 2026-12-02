@@ -569,7 +569,17 @@ def api_inspect():
                 "items": collection_items,
                 "next_start": 13 if len(collection_items) == 12 else None,
             })
-        return jsonify({"media": inspect_media(url), "items": []})
+        media = inspect_media(url)
+        creator_profile_url = media.get("creator_profile_url")
+        if creator_profile_url:
+            creator_items = list_media_from_url(creator_profile_url, limit=12, start=1)
+            if creator_items:
+                return jsonify({
+                    "media": media,
+                    "items": creator_items,
+                    "next_start": 13 if len(creator_items) == 12 else None,
+                })
+        return jsonify({"media": media, "items": []})
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     except Exception:
