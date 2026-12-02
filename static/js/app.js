@@ -209,6 +209,10 @@ function refreshResultsCarousel() {
   stage.style.display = "block";
   cards.forEach((card) => {
     card.style.position = "absolute";
+    card.style.top = "";
+    card.style.left = "";
+    card.style.width = "";
+    card.style.height = "";
     card.style.visibility = "visible";
     card.style.display = "block";
   });
