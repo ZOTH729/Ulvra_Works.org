@@ -50,24 +50,31 @@ const left=new THREE.PointLight(0x123e75,17,8,2);left.position.set(-5.1,2.7,-1.8
 const right=new THREE.PointLight(0x174d87,12,7,2);right.position.set(5.1,2.2,1.2);scene.add(right);
 function strip(w,h,d,x,y,z){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat.glow);o.position.set(x,y,z);room.add(o);}
 strip(2.4,.018,.035,0,4.92,-5.86);strip(.025,1.7,.025,-5.86,2.7,-3.6);strip(.025,1.7,.025,5.86,2.7,3.6);
-let yaw=0,pitch=0,locked=false,dragging=false,lastX=0,lastY=0;
-const touch=matchMedia("(pointer:coarse)").matches;
-const keys=new Set(),speed=3;
-function look(dx,dy){yaw-=dx*.0022;pitch=THREE.MathUtils.clamp(pitch-dy*.0022,-1.12,1.12);camera.rotation.set(pitch,yaw,0,"YXZ");}
-canvas.addEventListener("click",()=>{if(!touch&&!locked)canvas.requestPointerLock?.();});
-document.addEventListener("pointerlockchange",()=>{locked=document.pointerLockElement===canvas;hint.textContent=locked?"WASD PARA SE MOVER · MOUSE PARA OLHAR · ESC PARA LIBERAR":"CLIQUE PARA CAPTURAR O MOUSE · WASD PARA SE MOVER · ESC PARA LIBERAR";});
-canvas.addEventListener("pointerdown",e=>{if(touch){dragging=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture?.(e.pointerId);}});
-canvas.addEventListener("pointermove",e=>{if(touch&&dragging){look(e.clientX-lastX,e.clientY-lastY);lastX=e.clientX;lastY=e.clientY;}});
-canvas.addEventListener("pointerup",()=>dragging=false);canvas.addEventListener("pointercancel",()=>dragging=false);
-document.addEventListener("mousemove",e=>{if(locked)look(e.movementX,e.movementY);});
-document.addEventListener("keydown",e=>{if(["KeyW","KeyA","KeyS","KeyD"].includes(e.code)){keys.add(e.code);e.preventDefault();}});
-document.addEventListener("keyup",e=>keys.delete(e.code));window.addEventListener("blur",()=>keys.clear());
-const clock=new THREE.Clock(),forward=new THREE.Vector3(),rightVec=new THREE.Vector3(),move=new THREE.Vector3();
-function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);move.set(0,0,0);
-if(keys.has("KeyW"))move.z-=1;if(keys.has("KeyS"))move.z+=1;if(keys.has("KeyA"))move.x-=1;if(keys.has("KeyD"))move.x+=1;
-if(move.lengthSq()){move.normalize().multiplyScalar(speed*dt);forward.set(-Math.sin(yaw),0,-Math.cos(yaw));rightVec.set(Math.cos(yaw),0,-Math.sin(yaw));camera.position.addScaledVector(forward,-move.z);camera.position.addScaledVector(rightVec,move.x);}
-camera.position.x=THREE.MathUtils.clamp(camera.position.x,-hw+.48,hw-.48);camera.position.z=THREE.MathUtils.clamp(camera.position.z,-hd+.48,hd-.48);camera.position.y=1.68;
-renderer.render(scene,camera);}
+// A câmera permanece fixa. Os controles alternam entre três pontos de visão.
+let yaw=0;
+let targetYaw=0;
+const viewButtons=[...document.querySelectorAll("[data-view]")];
+const viewAngles={left:0.78,center:0,right:-0.78};
+viewButtons.forEach(button=>{
+  button.addEventListener("click",()=>{
+    const view=button.dataset.view;
+    if(!(view in viewAngles))return;
+    targetYaw=viewAngles[view];
+    viewButtons.forEach(item=>{
+      const active=item===button;
+      item.classList.toggle("is-active",active);
+      item.setAttribute("aria-pressed",String(active));
+    });
+  });
+});
+const clock=new THREE.Clock();
+function animate(){requestAnimationFrame(animate);clock.getDelta();
+  // Interpolação angular para movimentos suaves entre esquerda, centro e direita.
+  yaw+=(targetYaw-yaw)*0.085;
+  camera.position.set(0,1.68,4.5);
+  camera.rotation.set(0,yaw,0,"YXZ");
+  renderer.render(scene,camera);
+}
 animate();
 window.addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.setSize(innerWidth,innerHeight);});
 setStatus("WEBGL / ROOM READY");
