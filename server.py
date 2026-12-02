@@ -177,6 +177,12 @@ def portal_assets(filename):
     return send_from_directory(ROOT / "assets", filename)
 
 
+@app.get("/ErasedBackend")
+@app.get("/ErasedBackend/")
+def erased_backend_index():
+    return send_from_directory(ROOT / "ErasedBackend", "index.html")
+
+
 @app.get("/abyssd")
 @app.get("/abyssd/")
 def abyssd_index():
