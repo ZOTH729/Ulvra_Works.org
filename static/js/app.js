@@ -303,6 +303,7 @@ function pollJob(id) {
 function creatorVideoCard(media) {
   const card = document.createElement("article");
   card.className = "creator-video-card";
+  card.dataset.videoId = String(media.id || "");
   card.append(makeCover(media, "creator-video-cover"));
 
   const title = document.createElement("h3");
@@ -310,10 +311,28 @@ function creatorVideoCard(media) {
   const meta = document.createElement("p");
   meta.textContent = [media.uploader || "TikTok", duration(media.duration)].filter(Boolean).join(" · ");
 
+  const playHint = document.createElement("span");
+  playHint.className = "creator-play-hint";
+  playHint.textContent = "Passe o mouse para prévia · Clique para assistir com som";
+  card.append(playHint);
+
+  card.addEventListener("pointerenter", (event) => {
+    if (event.pointerType === "touch" || creatorExpanded && event.pointerType === "touch") return;
+    if (!card.classList.contains("is-playing")) setCreatorVideoPreview(card, media, false);
+  });
+  card.addEventListener("pointerleave", () => {
+    if (!card.classList.contains("is-playing")) clearCreatorVideoPreview(card);
+  });
+  card.addEventListener("click", (event) => {
+    if (event.target.closest("button")) return;
+    event.preventDefault();
+    setCreatorVideoPreview(card, media, true);
+  });
+
   const button = document.createElement("button");
   button.type = "button";
   button.className = "prepare-button creator-download-button";
-  button.append(icon("download"), document.createTextNode("Baixar vídeo"));
+  button.append(icon("download"), document.createTextNode("Preparar vídeo"));
   button.addEventListener("click", () => {
     selectMedia({
       ...media,
@@ -325,13 +344,59 @@ function creatorVideoCard(media) {
   return card;
 }
 
+function clearCreatorVideoPreview(card) {
+  const frame = card.querySelector(".creator-preview-frame");
+  if (frame) frame.remove();
+  card.classList.remove("is-previewing");
+}
+
+function setCreatorVideoPreview(card, media, withSound) {
+  const videoId = String(media.id || "");
+  if (!/^\\d{8,25}$/.test(videoId)) {
+    if (withSound) toast("Não foi possível abrir o player deste vídeo.");
+    return;
+  }
+
+  if (withSound) {
+    $("#creatorVideos").querySelectorAll(".creator-video-card").forEach((other) => {
+      if (other !== card) {
+        other.classList.remove("is-playing");
+        clearCreatorVideoPreview(other);
+      }
+    });
+  }
+
+  const current = card.querySelector(".creator-preview-frame");
+  if (current && card.dataset.previewMode === (withSound ? "sound" : "muted")) return;
+  clearCreatorVideoPreview(card);
+
+  const frame = document.createElement("iframe");
+  const params = new URLSearchParams({
+    autoplay: "1",
+    muted: withSound ? "0" : "1",
+    controls: withSound ? "1" : "0",
+    loop: "1"
+  });
+  frame.className = "creator-preview-frame";
+  frame.src = "https://www.tiktok.com/player/v1/" + encodeURIComponent(videoId) + "?" + params.toString();
+  frame.title = withSound ? "Vídeo do TikTok com som" : "Prévia silenciosa do TikTok";
+  frame.allow = "autoplay; encrypted-media; picture-in-picture";
+  frame.allowFullscreen = true;
+  frame.loading = "eager";
+  frame.referrerPolicy = "strict-origin-when-cross-origin";
+  card.append(frame);
+  card.dataset.previewMode = withSound ? "sound" : "muted";
+  card.classList.add("is-previewing");
+  card.classList.toggle("is-playing", withSound);
+}
+
 
 let creatorRotation = 0;
 let creatorSpinFrame = null;
 let creatorSpinLast = 0;
 let creatorDragging = false;
 let creatorDragX = 0;
-let creatorPaused = false;
+let creatorPaused = false;\nlet creatorExpanded = false;
 
 function creatorCarouselRotate(step) {
   creatorRotation += step;
@@ -360,6 +425,24 @@ function setupCreatorCarousel() {
   hint.className = "creator-carousel-hint";
   hint.textContent = "ARRASTE PARA GIRAR";
 
+  const viewToggle = document.createElement("button");
+  viewToggle.type = "button";
+  viewToggle.className = "creator-view-toggle";
+  viewToggle.textContent = "Expandir";
+  viewToggle.setAttribute("aria-pressed", "false");
+  viewToggle.addEventListener("click", () => {
+    creatorExpanded = !creatorExpanded;
+    creatorPaused = creatorExpanded;
+    viewToggle.textContent = creatorExpanded ? "Voltar ao carrossel 3D" : "Expandir";
+    viewToggle.setAttribute("aria-pressed", String(creatorExpanded));
+    stage.classList.toggle("is-expanded", creatorExpanded);
+    stage.querySelectorAll(".creator-video-card").forEach((card) => {
+      card.classList.remove("is-playing");
+      clearCreatorVideoPreview(card);
+    });
+    refreshCreatorCarousel();
+  });
+
   const next = document.createElement("button");
   next.type = "button";
   next.className = "creator-carousel-arrow";
@@ -367,7 +450,7 @@ function setupCreatorCarousel() {
   next.textContent = "→";
   next.addEventListener("click", () => creatorCarouselRotate(-30));
 
-  controls.append(previous, hint, next);
+  controls.append(previous, hint, viewToggle, next);
   stage.parentNode.insertBefore(controls, stage);
 
   stage.addEventListener("pointerenter", () => { creatorPaused = true; });
@@ -409,7 +492,19 @@ function refreshCreatorCarousel() {
   }
 
   setupCreatorCarousel();
-  stage.classList.add("is-3d");
+  stage.classList.toggle("is-expanded", creatorExpanded);
+  stage.classList.toggle("is-3d", !creatorExpanded);
+  if (creatorExpanded) {
+    cards.forEach((card) => {
+      card.style.transform = "";
+      card.style.zIndex = "";
+      card.style.opacity = "";
+      card.style.filter = "";
+      card.style.pointerEvents = "";
+      card.removeAttribute("aria-hidden");
+    });
+    return;
+  }
   const mobile = window.matchMedia("(max-width: 760px), (pointer: coarse)").matches;
   const radius = mobile ? 190 : Math.min(390, Math.max(270, cards.length * 31));
   const angleStep = 360 / cards.length;
@@ -422,7 +517,7 @@ function refreshCreatorCarousel() {
     card.style.transform = `translate(-50%, -50%) rotateY(${angle}deg) translateZ(${radius}px) rotateY(${-angle}deg)`;
     card.style.zIndex = String(Math.round(depth * 100));
     card.style.opacity = String(0.38 + depth * 0.62);
-    card.style.filter = `brightness(${0.58 + depth * 0.42})`;
+    card.style.filter = `blur(${(1 - depth) * 5.5}px) brightness(${0.58 + depth * 0.42})`;
     card.style.pointerEvents = depth > 0.12 ? "auto" : "none";
     card.setAttribute("aria-hidden", depth < 0.12 ? "true" : "false");
   });
