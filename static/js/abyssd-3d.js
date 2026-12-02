@@ -114,19 +114,14 @@ inspectButton?.addEventListener("click", () => {
   if (status) status.textContent = "ANALISANDO LINK...";
 }, true);
 
-inspectButton?.addEventListener("click", () => {
+const inspectStateObserver = new MutationObserver(() => {
   const status = document.querySelector("#roomQueryStatus");
-  if (status) {
-    status.textContent = "AGUARDANDO RESPOSTA...";
-    window.setTimeout(() => {
-      if (!document.querySelector("#selectedSection")?.hidden || !document.querySelector("#resultsSection")?.hidden) {
-        status.textContent = "ANÁLISE CONCLUÍDA";
-      } else {
-        status.textContent = "PRONTO PARA NOVA CONSULTA";
-      }
-    }, 900);
+  if (!status || !inspectButton) return;
+  if (!inspectButton.disabled && [results, selected, creator, preview].every((section) => section.hidden)) {
+    status.textContent = "SISTEMA PRONTO";
   }
 });
+if (inspectButton) inspectStateObserver.observe(inspectButton, { attributes: true, attributeFilter: ["disabled"] });
 
 const queryStatus = document.createElement("div");
 queryStatus.className = "room-query-status";
