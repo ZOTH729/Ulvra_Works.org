@@ -369,7 +369,9 @@ def erased_upscale_image():
     try:
         with Image.open(BytesIO(image_data)) as source:
             source.load()
-            image = ImageOps.exif_transpose(source)
+            image = ImageOps.exif_transpose(source).copy()
+            has_alpha = "A" in image.getbands() or "transparency" in image.info
+            image = image.convert("RGBA" if has_alpha else "RGB")
             image_format = source.format
         if image_format not in ("PNG", "JPEG", "WEBP"):
             return jsonify({"error": "Formato não aceito. Envie PNG, JPG ou WEBP."}), 400
