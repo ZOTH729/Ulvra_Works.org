@@ -376,15 +376,23 @@ async function loadCreatorVideos(reset = false) {
   } catch (error) {
     if (reset) list.replaceChildren(emptyState("Não foi possível carregar o perfil", error.message));
     toast(error.message);
-    moreButton.hidden = true;
+    state.creatorLoadFailed = true;
+    moreButton.hidden = false;
   } finally {
     state.creatorLoading = false;
     moreButton.disabled = false;
-    moreButton.textContent = "Carregar mais vídeos";
+    moreButton.textContent = state.creatorLoadFailed ? "Tentar novamente" : "Carregar mais vídeos";
   }
 }
 
-$("#creatorLoadMore").addEventListener("click", () => loadCreatorVideos(false));
+$("#creatorLoadMore").addEventListener("click", () => {
+  if (state.creatorLoadFailed) {
+    state.creatorLoadFailed = false;
+    loadCreatorVideos(true);
+  } else {
+    loadCreatorVideos(false);
+  }
+});
 
 function setTheme(theme) {
   document.documentElement.dataset.theme = theme;
