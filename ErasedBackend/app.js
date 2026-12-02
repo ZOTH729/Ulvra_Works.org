@@ -161,10 +161,6 @@ async function processImage() {
             ? "Fundo removido. Seu PNG está pronto para baixar."
             : `Imagem ampliada em ${upscaleScale.value}×. Seu PNG está pronto para baixar.`);
     } catch (error) {
-        setStatus(error.message || "Ocorreu um erro durante o processamento.");
-        processButton.disabled = false;
-        processButton.textContent = "Tentar novamente";
-    } catch (error) {
         if (error.name === "AbortError") {
             setStatus("O processamento excedeu 3 minutos. O servidor pode estar baixando o modelo ou sem memória suficiente. Verifique o terminal do servidor.");
         } else {
