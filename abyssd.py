@@ -662,14 +662,14 @@ def inspect_media(url: str) -> dict:
     creator_profile_url = None
     if "tiktok.com" in (urlsplit(url).hostname or "").lower():
         for candidate in (uploader_url, info.get("webpage_url"), url):
-            match = re.search(r"tiktok\\.com/@([A-Za-z0-9._]{2,30})", str(candidate or ""), re.I)
+            match = re.search(r"tiktok\.com/@([A-Za-z0-9._]{2,30})", str(candidate or ""), re.I)
             if match:
                 creator_username = match.group(1)
                 creator_profile_url = f"https://www.tiktok.com/@{creator_username}"
                 break
         if not creator_username:
-            candidate = str(info.get("uploader_id") or info.get("channel_id") or "")
-            candidate = candidate.lstrip("@")
+            candidate = str(info.get("uploader_id") or info.get("channel_id") or info.get("uploader") or "")
+            candidate = candidate.strip().lstrip("@")
             if re.fullmatch(r"[A-Za-z0-9._]{2,30}", candidate):
                 creator_username = candidate
                 creator_profile_url = f"https://www.tiktok.com/@{creator_username}"
