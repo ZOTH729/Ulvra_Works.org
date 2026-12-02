@@ -50,6 +50,8 @@ function setMode(nextMode) {
     modeDescription.textContent = mode === "remove"
         ? "Envie uma imagem para separar o objeto ou a pessoa do fundo."
         : "Aumente a resolução e recupere detalhes com o Real-ESRGAN.";
+    processButton.hidden = false;
+    processButton.disabled = false;
     processButton.textContent = mode === "remove" ? "Remover fundo" : "Melhorar qualidade";
     resultHeading.textContent = mode === "remove" ? "SEM FUNDO" : "QUALIDADE MELHORADA";
     downloadButton.download = mode === "remove" ? "imagem-sem-fundo.png" : "imagem-melhorada.png";
