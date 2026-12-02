@@ -849,6 +849,7 @@ body.music-gate-open { overflow: hidden; }
 .creator-play-hint{display:block;margin:0 1px 8px;color:var(--muted);font-size:8px;line-height:1.4}
 .creator-preview-frame{position:absolute;inset:0;z-index:4;width:100%;height:100%;border:0;border-radius:7px;background:#000}
 .creator-video-card.is-previewing .creator-video-cover img{visibility:hidden}
+.creator-video-card.is-previewing:not(.is-playing) .creator-preview-frame{pointer-events:none}
 .creator-video-card.is-playing{border-color:var(--accent);filter:none!important;opacity:1!important}
 .creator-download-button{position:relative;z-index:5;width:100%;min-height:34px}
 .creator-more-wrap{display:flex;justify-content:center;margin-top:10px}
