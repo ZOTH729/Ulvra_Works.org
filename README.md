@@ -17,6 +17,7 @@ Portal principal para reunir projetos e aplicações desenvolvidos pela Ulvra.
 ├── downloads/
 ├── index.html
 ├── server.py
+├── requirements.txt
 ├── setup_debian.sh
 └── README.md
 ```
@@ -29,21 +30,36 @@ Portal principal, acessível pela rota `/`.
 ### Abyssd.io
 Interface de pesquisa, inspeção e processamento de mídia, acessível pela rota `/abyssd/`.
 
-## Requisitos
+## Dependências
 
-- Python 3.10+
-- FFmpeg
-- Flask
-- yt-dlp
-- Acesso à internet
+### Sistema (Debian)
+
+- Python 3
+- python3-pip
+- FFmpeg (processamento, conversão e extração de áudio)
+- Node.js (runtime JavaScript utilizado por recursos do yt-dlp)
+
+### Python
+
+As dependências Python estão declaradas em `requirements.txt`:
+
+- Flask: servidor web e rotas da aplicação
+- Pillow: validação, tratamento e conversão de imagens
+- yt-dlp[default]: inspeção e processamento de URLs suportadas
 
 ## Instalação no Debian
+
+O instalador configura os pacotes do sistema e instala as dependências Python no perfil do usuário. Não cria ambiente virtual.
 
 ```bash
 bash setup_debian.sh
 ```
 
-O instalador prepara as dependências necessárias para executar a aplicação.
+Para instalar as dependências Python manualmente:
+
+```bash
+python3 -m pip install --user --break-system-packages -r requirements.txt
+```
 
 ## Execução
 
