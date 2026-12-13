@@ -13,6 +13,8 @@ import json
 import hmac
 import hashlib
 import warnings
+import ipaddress
+import socket
 from functools import wraps
 
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -45,7 +47,6 @@ HOST = os.environ.get("ABYSSD_HOST", "127.0.0.1")
 PORT = int(os.environ.get("ABYSSD_PORT", "9393"))
 MAX_ACTIVE_JOBS = max(1, min(int(os.environ.get("ABYSSD_MAX_JOBS", "2")), 4))
 JOB_TTL_SECONDS = int(os.environ.get("ABYSSD_JOB_TTL", "600"))
-ALLOWED_HOSTS = ("youtube.com", "youtu.be", "soundcloud.com", "tiktok.com", "instagram.com")
 
 app = Flask(__name__, static_folder="static", static_url_path="/static")
 app.config.update(MAX_CONTENT_LENGTH=220 * 1024 * 1024, SECRET_KEY=SESSION_KEY_FILE.read_text(encoding="utf-8").strip(), SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=os.environ.get("ABYSSD_COOKIE_SECURE", "0") == "1", PERMANENT_SESSION_LIFETIME=7200)
@@ -62,14 +63,43 @@ def validate_media_url(value):
     value = (value or "").strip()
     if not value or len(value) > 2048:
         raise ValueError("URL ausente ou muito longa.")
+
     parsed = urlsplit(value)
     host = (parsed.hostname or "").lower().rstrip(".")
     if parsed.scheme not in ("http", "https") or not host:
         raise ValueError("Informe uma URL HTTP ou HTTPS válida.")
     if parsed.username or parsed.password:
         raise ValueError("URLs com credenciais não são aceitas.")
-    if not any(host == domain or host.endswith("." + domain) for domain in ALLOWED_HOSTS):
-        raise ValueError("Fonte não suportada. Use YouTube, SoundCloud, TikTok ou Instagram.")
+
+    # O Abyssd aceita somente URLs públicas reconhecidas por um extractor
+    # real do yt-dlp. O GenericIE fica de fora para não aceitar qualquer URL.
+    try:
+        from yt_dlp import gen_extractors
+        supported = any(
+            extractor.IE_NAME != "generic" and extractor.suitable(value)
+            for extractor in gen_extractors()
+        )
+    except Exception as exc:
+        app.logger.exception("Não foi possível consultar os extractors do yt-dlp")
+        raise ValueError("Não foi possível verificar o suporte desta plataforma.") from exc
+
+    if not supported:
+        raise ValueError("Este site não possui um extractor compatível no yt-dlp.")
+
+    # Evita que a aplicação seja usada para acessar serviços locais ou redes privadas.
+    try:
+        addresses = {
+            ipaddress.ip_address(result[4][0].split("%", 1)[0])
+            for result in socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80))
+        }
+    except (OSError, ValueError):
+        raise ValueError("Não foi possível resolver o endereço deste site.")
+
+    if not addresses or any(
+        not address.is_global for address in addresses
+    ):
+        raise ValueError("Endereços locais ou de rede privada não são aceitos.")
+
     return value
 
 
