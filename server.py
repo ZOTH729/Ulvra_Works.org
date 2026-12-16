@@ -368,6 +368,8 @@ def access_register():
         return jsonify({"error": "O nome deve ter entre 2 e 40 caracteres."}), 400
 
     avatar_upload = request.files.get("avatar")
+    if not avatar_upload or not avatar_upload.filename:
+        return jsonify({"error": "A foto de perfil é obrigatória.", "code": "missing_avatar"}), 400
     avatar_data = None
     if avatar_upload and avatar_upload.filename:
         try:
@@ -427,9 +429,9 @@ def access_register():
 def public_users():
     with user_db() as db:
         rows = db.execute(
-            """SELECT id, display_name, avatar_filename
+            """SELECT id, display_name, avatar_filename, status
                FROM access_users
-               WHERE status = 'approved'
+               WHERE status IN ('approved', 'blocked')
                ORDER BY id DESC"""
         ).fetchall()
     return jsonify({
@@ -437,6 +439,7 @@ def public_users():
             {
                 "id": row["id"],
                 "name": row["display_name"],
+                "status": row["status"],
                 "avatar": f"/api/users/{row['id']}/avatar" if row["avatar_filename"] else None,
             }
             for row in rows
@@ -448,7 +451,7 @@ def public_users():
 def public_user_avatar(user_id):
     with user_db() as db:
         row = db.execute(
-            "SELECT avatar_filename FROM access_users WHERE id = ? AND status = 'approved'",
+            "SELECT avatar_filename FROM access_users WHERE id = ? AND status IN ('approved', 'blocked')",
             (user_id,),
         ).fetchone()
     if not row or not row["avatar_filename"]:
@@ -494,6 +497,11 @@ def access_login():
             "pending": True,
             "message": "Cadastro aguardando aprovação do administrador.",
         }), 202
+    if account["status"] == "blocked":
+        return jsonify({
+            "error": "ESSA CONTA FOI BRUTALMENTE BLOQUEADA.",
+            "code": "account_blocked",
+        }), 403
     if account["status"] != "approved":
         return jsonify({"error": "Este acesso não está autorizado. Entre em contato com o administrador."}), 403
     session.clear()
