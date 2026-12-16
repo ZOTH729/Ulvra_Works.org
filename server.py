@@ -590,8 +590,8 @@ def request_password_recovery():
 
 @app.post("/api/auth/recovery/status")
 def password_recovery_status():
-    if not valid_user_csrf():
-        return jsonify({"error": "Sessão inválida. Atualize a página."}), 403
+    # A recuperação é autorizada pelo código secreto de 27 caracteres,
+    # não pela sessão CSRF do navegador.
     data = request.get_json(silent=True) or {}
     name = " ".join(str(data.get("name", "")).split())[:40]
     code = str(data.get("code", "")).strip()
@@ -615,8 +615,8 @@ def password_recovery_status():
 
 @app.post("/api/auth/recovery/complete")
 def complete_password_recovery():
-    if not valid_user_csrf():
-        return jsonify({"error": "Sessão inválida. Atualize a página."}), 403
+    # A recuperação é autorizada pelo código secreto de 27 caracteres,
+    # não pela sessão CSRF do navegador.
     data = request.get_json(silent=True) or {}
     name = " ".join(str(data.get("name", "")).split())[:40]
     code = str(data.get("code", "")).strip()
