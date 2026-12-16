@@ -247,7 +247,7 @@ def valid_user_csrf():
 def enforce_site_access():
     path = request.path
     public_paths = {
-        "/", "/login", "/register", "/api/auth/status",
+        "/login", "/register", "/api/auth/status",
         "/api/auth/register", "/api/auth/login", "/api/auth/logout",
         "/abyssd/admin", "/api/admin/status", "/api/admin/login",
         "/api/health",
@@ -396,6 +396,15 @@ def access_logout():
         return jsonify({"error": "Token de segurança inválido."}), 403
     session.clear()
     return jsonify({"ok": True})
+
+
+def admin_required(function):
+    @wraps(function)
+    def wrapped(*args, **kwargs):
+        if not session.get("abyssd_admin"):
+            return jsonify({"error": "Acesso administrativo necessário."}), 401
+        return function(*args, **kwargs)
+    return wrapped
 
 
 @app.get("/api/admin/users")
