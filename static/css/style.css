@@ -953,3 +953,94 @@ body.music-gate-open { overflow: hidden; }
   .profile-avatar-button { min-height: 32px; gap: 6px; padding-right: 8px; font-size: 9px; }
   .profile-avatar-button img { width: 25px; height: 25px; }
 }
+
+
+/* Faixa compacta de usuários permitidos no topo */
+.permitted-users-section {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 48px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border);
+}
+.permitted-users-label {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.permitted-users-label strong {
+  color: var(--text);
+  font-size: 10px;
+  font-weight: 700;
+}
+.permitted-users-label > span {
+  color: var(--subtle);
+  font-size: 9px;
+}
+.permitted-users-grid {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  overflow-x: auto;
+  padding: 2px 1px;
+  scrollbar-width: thin;
+}
+.permitted-user-card {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 7px 2px 2px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  text-align: left;
+}
+.permitted-user-card:hover {
+  transform: none;
+  border-color: var(--border);
+  background: var(--surface);
+}
+.permitted-user-avatar {
+  width: 27px;
+  height: 27px;
+  flex: 0 0 27px;
+  font-size: 11px;
+}
+.permitted-user-card strong {
+  max-width: 105px;
+  font-size: 9px;
+}
+.permitted-user-card > span {
+  display: none;
+}
+.permitted-user-card.is-blocked {
+  opacity: .55;
+}
+.permitted-user-card.is-blocked > span {
+  display: none;
+}
+.permitted-users-grid .users-loading {
+  padding: 5px 8px;
+  border: 0;
+  font-size: 9px;
+  text-align: left;
+}
+@media (max-width: 600px) {
+  .permitted-users-section {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 5px;
+    padding: 7px 0;
+  }
+  .permitted-users-grid {
+    width: 100%;
+  }
+}
