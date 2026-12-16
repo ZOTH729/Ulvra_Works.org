@@ -651,7 +651,13 @@ def complete_password_recovery():
             (row["request_id"],),
         )
     session.clear()
-    return jsonify({"ok": True, "message": "Nova senha gerada com sucesso.", "generated_password": generated_password})
+    session["access_csrf"] = secrets.token_urlsafe(32)
+    return jsonify({
+        "ok": True,
+        "message": "Nova senha gerada com sucesso.",
+        "generated_password": generated_password,
+        "csrf": session["access_csrf"],
+    })
 
 
 @app.post("/api/auth/logout")
