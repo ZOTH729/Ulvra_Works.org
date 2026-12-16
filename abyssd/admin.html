@@ -160,6 +160,25 @@
         } else if (user.status === "blocked" || user.status === "rejected") {
           addAction("reactivate", "Reativar");
         }
+        const deleteButton = document.createElement("button");
+        deleteButton.type = "button";
+        deleteButton.className = "admin-button secondary";
+        deleteButton.textContent = "Excluir permanentemente";
+        deleteButton.addEventListener("click", async () => {
+          if (!confirm("Excluir permanentemente o cadastro de " + user.display_name + "? Essa ação não pode ser desfeita.")) return;
+          deleteButton.disabled = true;
+          try {
+            await request("/api/admin/users/" + user.id + "/delete", {
+              method: "POST", headers: {"X-CSRF-Token": csrf}
+            });
+            await refreshUsers();
+          } catch (error) {
+            $("#usersMessage").textContent = error.message;
+          } finally {
+            deleteButton.disabled = false;
+          }
+        });
+        actions.append(deleteButton);
         row.append(meta, date, actions);
         list.append(row);
       });
