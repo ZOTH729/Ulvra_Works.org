@@ -304,10 +304,10 @@ def access_status():
     if user_id:
         with user_db() as db:
             row = db.execute(
-                "SELECT display_name FROM access_users WHERE id = ? AND status = 'approved'",
+                "SELECT display_name, session_version FROM access_users WHERE id = ? AND status = 'approved'",
                 (user_id,),
             ).fetchone()
-        if row:
+        if row and row["session_version"] == session.get("access_session_version"):
             user = {"name": row["display_name"]}
     return jsonify({"authenticated": bool(user or session.get("abyssd_admin")), "user": user, "csrf": session["access_csrf"]})
 
