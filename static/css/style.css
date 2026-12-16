@@ -2519,3 +2519,29 @@ body {background:var(--bg);color:var(--text);font:13px/1.4 system-ui,-apple-syst
   .welcome-copy-block .hero-image-frame { margin:14px 0 10px; }
   .welcome-copy-block .hero-image-frame img { width:min(100%,320px); }
 }
+
+
+/* Dashboard sem sidebar: conteúdo ocupa toda a largura */
+.app-shell,
+.app-shell.sidebar-collapsed {
+  display:block;
+  width:100%;
+  height:auto;
+  min-height:100vh;
+  overflow:visible;
+  padding:0;
+  grid-template-columns:minmax(0,1fr);
+}
+.dashboard-main {
+  width:100%;
+  height:auto;
+  min-height:100vh;
+  min-width:0;
+  overflow:visible;
+}
+.main-content {
+  width:100%;
+  max-width:none;
+  min-height:100vh;
+  margin:0;
+}
