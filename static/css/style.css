@@ -2272,3 +2272,161 @@ body {background:var(--bg);color:var(--text);font:13px/1.4 system-ui,-apple-syst
   .topbar-search {order:3;flex-basis:100%;max-width:none}
   .welcome-left {grid-template-columns:1fr}
 }
+
+
+/* Abyssd.io — dashboard aprovado: capa, apresentação e pesquisa */
+.welcome-section {
+  display:block;
+  min-height:0;
+  padding:0 0 18px;
+  overflow:visible;
+}
+.welcome-section:after { display:none; }
+.welcome-banner {
+  position:relative;
+  isolation:isolate;
+  display:grid;
+  grid-template-columns:minmax(0,1.15fr) minmax(230px,.72fr);
+  align-items:center;
+  gap:clamp(22px,4vw,52px);
+  min-height:300px;
+  padding:clamp(25px,4vw,42px);
+  overflow:hidden;
+  border:1px solid #454955;
+  border-radius:12px;
+  background-color:#171b23;
+  background-image:
+    linear-gradient(90deg,rgba(8,10,15,.88) 0%,rgba(8,10,15,.66) 52%,rgba(8,10,15,.48) 100%),
+    linear-gradient(0deg,rgba(8,10,15,.72),rgba(8,10,15,.08)),
+    url("/api/site-background");
+  background-position:center;
+  background-size:cover;
+  background-repeat:no-repeat;
+}
+.welcome-banner::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  background:linear-gradient(115deg,rgba(199,91,98,.10),transparent 48%,rgba(8,10,15,.18));
+}
+.welcome-copy-block {
+  position:relative;
+  z-index:1;
+  min-width:0;
+  padding:0;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  text-align:left;
+}
+.welcome-copy-block .eyebrow { color:#d5d6dc; }
+.welcome-copy-block .hero-brand-title { margin:16px 0 10px; }
+.welcome-copy-block .hero-brand-title img {
+  display:block;
+  width:min(100%,330px);
+  max-height:86px;
+  object-fit:contain;
+  object-position:left center;
+}
+.welcome-copy-block>p { margin:0; color:#e0e1e5; font-size:14px; }
+.hero-supporting-copy {
+  display:block;
+  margin-top:17px;
+  color:rgba(230,232,238,.72);
+  font-size:11px;
+}
+.hero-image-frame {
+  position:relative;
+  z-index:1;
+  width:100%;
+  min-width:0;
+  min-height:0;
+  aspect-ratio:4/3;
+  max-height:220px;
+  overflow:hidden;
+  border:1px solid rgba(255,255,255,.25);
+  border-radius:10px;
+  background:linear-gradient(145deg,#343b49,#171b23 72%);
+  box-shadow:0 18px 45px rgba(0,0,0,.24);
+}
+.hero-image-frame::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:0;
+  background:linear-gradient(135deg,rgba(199,91,98,.15),transparent 55%);
+}
+.hero-image-frame img {
+  position:relative;
+  z-index:1;
+  display:block;
+  width:100%;
+  height:100%;
+  min-height:0;
+  max-height:none;
+  object-fit:cover;
+  opacity:0;
+  transition:opacity .25s ease;
+}
+.hero-image-frame.is-loaded img { opacity:1; }
+.hero-image-placeholder {
+  position:absolute;
+  inset:0;
+  display:grid;
+  place-items:center;
+  color:rgba(255,255,255,.38);
+  font-size:12px;
+  font-weight:700;
+  letter-spacing:4px;
+}
+.hero-image-frame.is-loaded .hero-image-placeholder { display:none; }
+.search-box {
+  margin-top:14px;
+  padding:20px;
+  border:1px solid var(--border);
+  border-radius:10px;
+  background:var(--card);
+}
+.search-heading { margin-bottom:17px; }
+.search-heading h2 {
+  margin:7px 0 4px;
+  color:var(--text);
+  font-size:20px;
+  font-weight:650;
+  letter-spacing:-.4px;
+}
+.search-heading p { margin:0; color:var(--muted); font-size:11px; }
+.search-platform-field { margin-bottom:12px; }
+.search-status-warning { margin:10px 0; }
+.url-row { flex-wrap:wrap; }
+.url-row input { flex:1 1 260px; }
+:root[data-theme="light"] .welcome-banner {
+  border-color:#d4d2d8;
+  background-image:
+    linear-gradient(90deg,rgba(15,16,21,.82),rgba(15,16,21,.52)),
+    linear-gradient(0deg,rgba(15,16,21,.58),rgba(15,16,21,.08)),
+    url("/api/site-background");
+}
+@media(max-width:1000px) {
+  .welcome-banner { grid-template-columns:minmax(0,1fr) minmax(190px,.7fr); }
+  .welcome-copy-block { text-align:left; }
+}
+@media(max-width:700px) {
+  .welcome-banner {
+    grid-template-columns:1fr;
+    gap:18px;
+    min-height:0;
+    padding:22px 18px;
+    background-position:center;
+  }
+  .welcome-copy-block { text-align:left; }
+  .welcome-copy-block .hero-brand-title img { width:min(100%,270px); }
+  .hero-image-frame { width:100%; max-height:175px; aspect-ratio:16/9; }
+  .search-box { margin-top:12px; padding:14px; }
+  .search-heading h2 { font-size:18px; }
+  .url-row { align-items:stretch; }
+  .url-row input { flex-basis:100%; width:100%; }
+  .url-submit { min-height:38px; }
+}
