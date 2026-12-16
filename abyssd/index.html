@@ -41,6 +41,20 @@
       </div>
     </section>
 
+    <section class="content-section permitted-users-section" id="permittedUsersSection">
+      <div class="section-heading">
+        <div>
+          <span class="section-kicker">COMUNIDADE ABYSSD</span>
+          <h2>Usuários permitidos</h2>
+          <p class="section-description">Pessoas com acesso aprovado à plataforma.</p>
+        </div>
+        <span class="result-count" id="permittedUsersCount"></span>
+      </div>
+      <div class="permitted-users-grid" id="permittedUsersGrid">
+        <div class="users-loading">Carregando usuários...</div>
+      </div>
+    </section>
+
     <section class="content-section results-section" id="resultsSection" hidden>
       <div class="section-heading"><div><span class="section-kicker">RESULTADOS DA BUSCA</span><h2 id="resultsTitle">Resultados</h2></div><span class="result-count" id="resultCount"></span></div>
       <div class="results-grid" id="resultsGrid"></div>
@@ -200,6 +214,61 @@
   });
   audio.addEventListener("play", syncToggle);
   audio.addEventListener("pause", syncToggle);
+})();
+</script>
+<script>
+(() => {
+  const grid = document.getElementById("permittedUsersGrid");
+  const count = document.getElementById("permittedUsersCount");
+  fetch("/api/public/users", {cache:"no-store"})
+    .then(response => {
+      if (!response.ok) throw new Error("Não foi possível carregar a lista.");
+      return response.json();
+    })
+    .then(data => {
+      const users = Array.isArray(data.users) ? data.users : [];
+      count.textContent = String(users.length) + (users.length === 1 ? " usuário" : " usuários");
+      grid.replaceChildren();
+      if (!users.length) {
+        const empty = document.createElement("p");
+        empty.className = "users-loading";
+        empty.textContent = "Nenhum usuário aprovado ainda.";
+        grid.append(empty);
+        return;
+      }
+      users.forEach(user => {
+        const card = document.createElement("article");
+        card.className = "permitted-user-card";
+        const avatar = document.createElement("div");
+        avatar.className = "permitted-user-avatar";
+        if (user.avatar) {
+          const image = document.createElement("img");
+          image.src = user.avatar;
+          image.alt = "Foto de " + user.name;
+          image.loading = "lazy";
+          image.onerror = () => {
+            image.remove();
+            avatar.textContent = (user.name || "?").trim().charAt(0).toUpperCase();
+          };
+          avatar.append(image);
+        } else {
+          avatar.textContent = (user.name || "?").trim().charAt(0).toUpperCase();
+        }
+        const name = document.createElement("strong");
+        name.textContent = user.name || "Usuário";
+        const status = document.createElement("span");
+        status.textContent = "Acesso autorizado";
+        card.append(avatar, name, status);
+        grid.append(card);
+      });
+    })
+    .catch(() => {
+      grid.replaceChildren();
+      const error = document.createElement("p");
+      error.className = "users-loading";
+      error.textContent = "Não foi possível carregar os usuários.";
+      grid.append(error);
+    });
 })();
 </script>
 </body>
