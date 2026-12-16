@@ -316,11 +316,7 @@ def access_status():
 def access_register():
     if not valid_user_csrf():
         return jsonify({"error": "Sessão inválida. Atualize a página e tente novamente."}), 403
-    ip = request.remote_addr or "unknown"
-    now = time.time()
-    attempts = [stamp for stamp in login_attempts.get("register:" + ip, []) if now - stamp < 3600]
-    if len(attempts) >= 5:
-        return jsonify({"error": "Muitos cadastros deste endereço. Tente novamente mais tarde."}), 429
+    data = request.get_json(silent=True) or {}
     data = request.get_json(silent=True) or {}
     name = data.get("name", "")
     if not isinstance(name, str):
@@ -343,11 +339,7 @@ def access_register():
                 (name, password_hash, salt.hex(), fingerprint, utc_now()),
             )
     except sqlite3.IntegrityError:
-        attempts.append(now)
-        login_attempts["register:" + ip] = attempts
-        return jsonify({"error": "Essa senha já está cadastrada. Escolha outra senha."}), 409
-    attempts.append(now)
-    login_attempts["register:" + ip] = attempts
+        return jsonify({"error": "Essa senha já está cadastrada. Tente novamente."}), 409
     return jsonify({
         "ok": True,
         "message": "Cadastro enviado. Guarde a senha abaixo. O acesso será liberado após a aprovação do administrador.",
@@ -359,12 +351,7 @@ def access_register():
 def access_login():
     if not valid_user_csrf():
         return jsonify({"error": "Sessão inválida. Atualize a página e tente novamente."}), 403
-    ip = request.remote_addr or "unknown"
-    now = time.time()
-    key = "user-login:" + ip
-    attempts = [stamp for stamp in login_attempts.get(key, []) if now - stamp < 900]
-    if len(attempts) >= 5:
-        return jsonify({"error": "Muitas tentativas. Aguarde 15 minutos."}), 429
+    data = request.get_json(silent=True) or {}
     data = request.get_json(silent=True) or {}
     password = data.get("password", "")
     if not isinstance(password, str) or not password:
@@ -376,8 +363,6 @@ def access_login():
             (fingerprint,),
         ).fetchone()
     if not account:
-        attempts.append(now)
-        login_attempts[key] = attempts
         return jsonify({"error": "Senha não encontrada ou ainda não autorizada."}), 401
     if account["status"] == "pending":
         return jsonify({"error": "Seu cadastro ainda aguarda aprovação do administrador."}), 403
@@ -390,10 +375,7 @@ def access_login():
     except (TypeError, ValueError):
         valid = False
     if not valid:
-        attempts.append(now)
-        login_attempts[key] = attempts
         return jsonify({"error": "Senha incorreta."}), 401
-    login_attempts.pop(key, None)
     session.clear()
     session.permanent = True
     session["access_user_id"] = account["id"]
@@ -437,6 +419,13 @@ def admin_list_users():
 def admin_review_user(user_id, action):
     if not valid_admin_csrf():
         return jsonify({"error": "Token de segurança inválido."}), 403
+    if action == "delete":
+        with user_db() as db:
+            cursor = db.execute("DELETE FROM access_users WHERE id = ?", (user_id,))
+            if cursor.rowcount == 0:
+                return jsonify({"error": "Cadastro não encontrado."}), 404
+        return jsonify({"ok": True, "message": "Usuário removido permanentemente do sistema."})
+
     transitions = {
         "approve": "approved",
         "reject": "rejected",
@@ -514,17 +503,11 @@ def admin_status():
 def admin_login():
     if not valid_admin_csrf():
         return jsonify({"error": "Sessão inválida. Atualize a página e tente novamente."}), 403
-    ip = request.remote_addr or "unknown"
-    now = time.time()
-    attempts = [stamp for stamp in login_attempts.get(ip, []) if now - stamp < 900]
-    if len(attempts) >= 5:
-        return jsonify({"error": "Muitas tentativas. Aguarde 15 minutos."}), 429
+    data = request.get_json(silent=True) or {}
     data = request.get_json(silent=True) or {}
     password = data.get("password", "")
     auth = load_admin_auth()
     if not auth or not isinstance(password, str):
-        attempts.append(now)
-        login_attempts[ip] = attempts
         return jsonify({"error": "Credenciais inválidas ou administrador não configurado."}), 401
     try:
         candidate = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), bytes.fromhex(auth["salt"]), int(auth["iterations"])).hex()
@@ -532,10 +515,7 @@ def admin_login():
     except (KeyError, TypeError, ValueError):
         valid = False
     if not valid:
-        attempts.append(now)
-        login_attempts[ip] = attempts
         return jsonify({"error": "Senha incorreta."}), 401
-    login_attempts.pop(ip, None)
     session.clear()
     session.permanent = True
     session["abyssd_admin"] = True
