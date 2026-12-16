@@ -2430,3 +2430,92 @@ body {background:var(--bg);color:var(--text);font:13px/1.4 system-ui,-apple-syst
   .url-row input { flex-basis:100%; width:100%; }
   .url-submit { min-height:38px; }
 }
+
+
+/* Ajuste final da capa: PNG do admin como identidade visual e fundo integrado */
+.welcome-banner {
+  position:relative;
+  isolation:isolate;
+  display:block;
+  min-height:280px;
+  padding:clamp(28px,4vw,46px);
+  overflow:visible;
+  border:0;
+  border-radius:0;
+  background-color:transparent;
+  background-image:
+    linear-gradient(90deg,var(--bg) 0%,rgba(16,17,20,.72) 13%,rgba(16,17,20,.12) 52%,rgba(16,17,20,.62) 88%,var(--bg) 100%),
+    linear-gradient(0deg,var(--bg) 0%,rgba(16,17,20,.10) 24%,rgba(16,17,20,.10) 76%,var(--bg) 100%),
+    url("/api/site-background");
+  background-position:center;
+  background-size:cover;
+  background-repeat:no-repeat;
+}
+.welcome-banner::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  background:linear-gradient(115deg,rgba(199,91,98,.07),transparent 55%);
+}
+.welcome-copy-block {
+  position:relative;
+  z-index:1;
+  width:min(100%,620px);
+  min-width:0;
+  padding:0;
+  border:0;
+  border-radius:0;
+  background:transparent;
+}
+.welcome-copy-block .hero-image-frame {
+  position:relative;
+  display:block;
+  width:fit-content;
+  max-width:100%;
+  min-width:0;
+  min-height:0;
+  height:auto;
+  aspect-ratio:auto;
+  max-height:none;
+  margin:18px 0 12px;
+  overflow:visible;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  box-shadow:none;
+}
+.welcome-copy-block .hero-image-frame::before { display:none; }
+.welcome-copy-block .hero-image-frame img {
+  position:relative;
+  display:block;
+  width:min(100%,390px);
+  max-width:100%;
+  height:auto;
+  min-height:0;
+  max-height:none;
+  object-fit:contain;
+  object-position:left center;
+  opacity:0;
+  filter:none;
+}
+.welcome-copy-block .hero-image-frame.is-loaded img { opacity:1; }
+.welcome-copy-block .hero-image-placeholder { display:none; }
+.welcome-copy-block>p { margin:0; color:#e0e1e5; font-size:14px; }
+:root[data-theme="light"] .welcome-banner {
+  background-image:
+    linear-gradient(90deg,var(--bg) 0%,rgba(244,244,245,.72) 13%,rgba(244,244,245,.12) 52%,rgba(244,244,245,.62) 88%,var(--bg) 100%),
+    linear-gradient(0deg,var(--bg) 0%,rgba(244,244,245,.10) 24%,rgba(244,244,245,.10) 76%,var(--bg) 100%),
+    url("/api/site-background");
+}
+@media(max-width:700px) {
+  .welcome-banner {
+    min-height:0;
+    padding:22px 8px;
+    background-position:center;
+  }
+  .welcome-copy-block { width:100%; }
+  .welcome-copy-block .hero-image-frame { margin:14px 0 10px; }
+  .welcome-copy-block .hero-image-frame img { width:min(100%,320px); }
+}
