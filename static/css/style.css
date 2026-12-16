@@ -923,3 +923,33 @@ body.music-gate-open { overflow: hidden; }
 /* Status dos perfis na lista pública */
 .permitted-user-card.is-blocked{border-color:#a92f3b;background:color-mix(in srgb,#a92f3b 9%,var(--card))}
 .permitted-user-card.is-blocked>span{color:#ff6574;font-weight:800;letter-spacing:.2px}
+
+
+/* Foto de perfil e atalho para edição da conta */
+.profile-avatar-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 3px 10px 3px 4px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 10px;
+  font-weight: 650;
+}
+.profile-avatar-button:hover { border-color: var(--accent); }
+.profile-avatar-button:disabled { opacity: .65; cursor: wait; }
+.profile-avatar-button img {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--raised);
+}
+.profile-avatar-button.has-no-avatar img { display: none; }
+@media (max-width: 760px) {
+  .profile-avatar-button { min-height: 32px; gap: 6px; padding-right: 8px; font-size: 9px; }
+  .profile-avatar-button img { width: 25px; height: 25px; }
+}
