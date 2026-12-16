@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="/static/css/style.css">
 </head>
 <body>
-<div class="app-shell">
+<div class="app-shell" id="appShell">
   <video class="site-background-video" id="siteBackgroundVideo" autoplay muted loop playsinline aria-hidden="true" hidden></video>
   <aside class="dashboard-sidebar" aria-label="Navegação principal">
     <a class="sidebar-brand" href="/" aria-label="Abyssd.io início">
@@ -32,6 +32,7 @@
       <span class="sidebar-status-dot"></span>
       <div><strong>ABYSSD WORKSPACE</strong><small>Media search &amp; download</small></div>
     </div>
+    <button class="sidebar-collapse" id="sidebarCollapse" type="button" aria-label="Recolher menu" title="Recolher menu">‹</button>
   </aside>
   <div class="dashboard-main">
   <main class="main-content" id="home">
@@ -134,6 +135,21 @@
 <button class="music-toggle" id="musicToggle" type="button" aria-label="Reproduzir música" hidden>♫ Música</button>
 <div class="toast-region" id="toastRegion" aria-live="polite"></div>
 <script src="/static/js/app.js" defer></script>
+<script>
+(() => {
+  const shell = document.getElementById("appShell");
+  const button = document.getElementById("sidebarCollapse");
+  if (!shell || !button) return;
+  let collapsed = false;
+  button.addEventListener("click", () => {
+    collapsed = !collapsed;
+    shell.classList.toggle("sidebar-collapsed", collapsed);
+    button.textContent = collapsed ? "›" : "‹";
+    button.setAttribute("aria-label", collapsed ? "Expandir menu" : "Recolher menu");
+    button.title = collapsed ? "Expandir menu" : "Recolher menu";
+  });
+})();
+</script>
 <script>
   const heroImage = document.getElementById("heroImage");
   heroImage.addEventListener("load", () => { heroImage.hidden = false; });
