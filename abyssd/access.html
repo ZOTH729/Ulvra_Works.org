@@ -61,9 +61,12 @@ async function pollRecoveryApproval(){
     const state=await api("/api/auth/recovery/status",{name:recoveryName,code:recoveryCode});
     if(state.approved){
       stopRecoveryPoll();
+      $("#recoveryCodeBox").hidden=true;
+      $("#stepCode").hidden=true;
+      $("#stepSend").hidden=true;
       $("#stepApprove").textContent="Solicitação aprovada pelo administrador.";
       $("#stepPassword").textContent="Agora gere sua nova senha automaticamente.";
-      $("#recoveryProgress").textContent="Etapa 4 de 4 · Aprovado. Sua nova senha já pode ser gerada.";
+      $("#recoveryProgress").textContent="Solicitação aprovada · Sua nova senha já pode ser gerada.";
       const button=$("#generateNewPassword");button.disabled=false;button.textContent="Gerar minha nova senha";
       $("#message").textContent="Sua solicitação foi aprovada. Continue para gerar a nova senha.";
       return;
