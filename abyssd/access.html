@@ -61,14 +61,23 @@ async function pollRecoveryApproval(){
     const state=await api("/api/auth/recovery/status",{name:recoveryName,code:recoveryCode});
     if(state.approved){
       stopRecoveryPoll();
-      $("#recoveryCodeBox").hidden=true;
-      $("#stepCode").hidden=true;
-      $("#stepSend").hidden=true;
-      $("#stepApprove").textContent="Solicitação aprovada pelo administrador.";
-      $("#stepPassword").textContent="Agora gere sua nova senha automaticamente.";
-      $("#recoveryProgress").textContent="Solicitação aprovada · Sua nova senha já pode ser gerada.";
-      const button=$("#generateNewPassword");button.disabled=false;button.textContent="Gerar minha nova senha";
-      $("#message").textContent="Sua solicitação foi aprovada. Continue para gerar a nova senha.";
+      $("#message").textContent="Solicitação aprovada. Gerando sua nova senha...";
+      try{
+        const data=await api("/api/auth/recovery/complete",{name:recoveryName,code:recoveryCode});
+        $("#recoveryRequestForm").hidden=true;
+        $("#recoveryCodeBox").hidden=true;
+        $("#recoverySteps").hidden=false;
+        $("#recoverySteps").querySelector("strong").hidden=true;
+        $("#recoverySteps").querySelector("ol").hidden=true;
+        $("#recoveryProgress").hidden=true;
+        $("#generateNewPassword").hidden=true;
+        $("#recoveredPassword").value=data.generated_password;
+        $("#recoveredCredential").hidden=false;
+        $("#message").textContent="Recuperação concluída. Copie e guarde sua nova senha.";
+      }catch(error){
+        $("#message").textContent=error.message||"Não foi possível gerar a nova senha. Tentaremos novamente.";
+        recoveryPoll=setTimeout(pollRecoveryApproval,5000);
+      }
       return;
     }
     if(state.expired){stopRecoveryPoll();$("#recoveryProgress").textContent="Código expirado. Inicie uma nova solicitação.";$("#message").textContent="O código expirou. Gere outro para continuar.";return;}
@@ -96,16 +105,7 @@ $("#recoveryRequestForm").addEventListener("submit",async e=>{
   finally{button.disabled=false;}
 });
 $("#copyRecoveryCode").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("#recoveryCode").value);$("#copyRecoveryCode").textContent="Copiado";}catch(_){$("#recoveryCode").select();document.execCommand("copy");$("#copyRecoveryCode").textContent="Copiado";}});
-$("#generateNewPassword").addEventListener("click",async()=>{
-  const button=$("#generateNewPassword");if(button.disabled)return;button.disabled=true;button.textContent="Gerando senha...";
-  try{
-    const data=await api("/api/auth/recovery/complete",{name:recoveryName,code:recoveryCode});
-    $("#recoveredPassword").value=data.generated_password;$("#recoveredCredential").hidden=false;
-    $("#recoveryProgress").textContent="Concluído · Sua nova senha foi gerada.";
-    $("#message").textContent="Recuperação concluída. Copie e guarde sua nova senha.";
-    button.hidden=true;
-  }catch(error){$("#message").textContent=error.message;button.disabled=false;button.textContent="Tentar novamente";}
-});
+$("#generateNewPassword").addEventListener("click",()=>{});
 $("#copyRecoveredPassword").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("#recoveredPassword").value);$("#copyRecoveredPassword").textContent="Copiada";}catch(_){$("#recoveredPassword").select();document.execCommand("copy");$("#copyRecoveredPassword").textContent="Copiada";}});
 $("#avatarFile").addEventListener("change",()=>{const file=$("#avatarFile").files[0];const preview=$("#avatarPreview");if(!file){preview.hidden=true;preview.removeAttribute("src");return;}if(!file.type.startsWith("image/")){fileInputError("Selecione um arquivo de imagem.");return;}if(file.size>5*1024*1024){fileInputError("A foto deve ter no máximo 5 MB.");$("#avatarFile").value="";return;}preview.src=URL.createObjectURL(file);preview.hidden=false;});function fileInputError(message){$("#message").textContent=message;}
 $("#registerForm").addEventListener("submit",async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;$("#message").textContent="Gerando credencial e enviando cadastro...";$("#generatedCredential").hidden=true;try{const formData=new FormData();formData.append("name",$("#displayName").value);const avatar=$("#avatarFile").files[0];if(avatar)formData.append("avatar",avatar);const response=await fetch("/api/auth/register",{method:"POST",headers:{"X-CSRF-Token":csrf},body:formData});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Não foi possível concluir o cadastro.");$("#registerForm").reset();$("#avatarPreview").hidden=true;$("#registerForm").hidden=true;$("#generatedPassword").value=data.generated_password||"";$("#generatedCredential").hidden=false;$("#message").textContent=data.message;$("#hint").hidden=true;}catch(error){$("#message").textContent=error.message;}finally{button.disabled=false;}});
