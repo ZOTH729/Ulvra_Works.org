@@ -300,17 +300,53 @@ def access_status():
     if not session.get("access_csrf"):
         session["access_csrf"] = secrets.token_urlsafe(32)
     user = None
-    user_id = session.get("access_user_id")
-    if user_id:
+    pending = False
+    pending_state = session.get("pending_access_user_id")
+    if pending_state:
         with user_db() as db:
             row = db.execute(
-                "SELECT display_name, session_version FROM access_users WHERE id = ? AND status = 'approved'",
-                (user_id,),
+                "SELECT display_name, status, session_version FROM access_users WHERE id = ?",
+                (pending_state,),
             ).fetchone()
-        if row and row["session_version"] == session.get("access_session_version"):
+        if not row or row["session_version"] != session.get("pending_access_session_version"):
+            session.pop("pending_access_user_id", None)
+            session.pop("pending_access_session_version", None)
+            pending_state = None
+        elif row["status"] == "approved":
+            session.pop("pending_access_user_id", None)
+            session.pop("pending_access_session_version", None)
+            session["access_user_id"] = pending_state
+            session["access_session_version"] = row["session_version"]
+            session.permanent = True
             user = {"name": row["display_name"]}
-    return jsonify({"authenticated": bool(user or session.get("abyssd_admin")), "user": user, "csrf": session["access_csrf"]})
-
+        elif row["status"] == "pending":
+            pending = True
+        else:
+            session.pop("pending_access_user_id", None)
+            session.pop("pending_access_session_version", None)
+            return jsonify({
+                "authenticated": False,
+                "pending": False,
+                "rejected": True,
+                "message": "Este cadastro não foi aprovado. Entre em contato com o administrador.",
+                "csrf": session["access_csrf"],
+            })
+    if not user:
+        user_id = session.get("access_user_id")
+        if user_id:
+            with user_db() as db:
+                row = db.execute(
+                    "SELECT display_name, session_version FROM access_users WHERE id = ? AND status = 'approved'",
+                    (user_id,),
+                ).fetchone()
+            if row and row["session_version"] == session.get("access_session_version"):
+                user = {"name": row["display_name"]}
+    return jsonify({
+        "authenticated": bool(user or session.get("abyssd_admin")),
+        "pending": pending,
+        "user": user,
+        "csrf": session["access_csrf"],
+    })
 
 @app.post("/api/auth/register")
 def access_register():
@@ -352,7 +388,6 @@ def access_login():
     if not valid_user_csrf():
         return jsonify({"error": "Sessão inválida. Atualize a página e tente novamente."}), 403
     data = request.get_json(silent=True) or {}
-    data = request.get_json(silent=True) or {}
     password = data.get("password", "")
     if not isinstance(password, str) or not password:
         return jsonify({"error": "Informe sua senha."}), 400
@@ -363,11 +398,7 @@ def access_login():
             (fingerprint,),
         ).fetchone()
     if not account:
-        return jsonify({"error": "Senha não encontrada ou ainda não autorizada."}), 401
-    if account["status"] == "pending":
-        return jsonify({"error": "Seu cadastro ainda aguarda aprovação do administrador.", "code": "pending_approval"}), 403
-    if account["status"] != "approved":
-        return jsonify({"error": "Este acesso não está autorizado. Entre em contato com o administrador."}), 403
+        return jsonify({"error": "Senha não encontrada."}), 401
     try:
         salt = bytes.fromhex(account["password_salt"])
         candidate = hash_access_password(password, salt)
@@ -376,13 +407,25 @@ def access_login():
         valid = False
     if not valid:
         return jsonify({"error": "Senha incorreta."}), 401
+    if account["status"] == "pending":
+        session.clear()
+        session["pending_access_user_id"] = account["id"]
+        session["pending_access_session_version"] = account["session_version"]
+        session["access_csrf"] = secrets.token_urlsafe(32)
+        session.permanent = True
+        return jsonify({
+            "ok": True,
+            "pending": True,
+            "message": "Cadastro aguardando aprovação do administrador.",
+        }), 202
+    if account["status"] != "approved":
+        return jsonify({"error": "Este acesso não está autorizado. Entre em contato com o administrador."}), 403
     session.clear()
     session.permanent = True
     session["access_user_id"] = account["id"]
     session["access_session_version"] = account["session_version"]
     session["access_csrf"] = secrets.token_urlsafe(32)
     return jsonify({"ok": True, "message": "Acesso liberado.", "csrf": session["access_csrf"]})
-
 
 @app.post("/api/auth/logout")
 def access_logout():
