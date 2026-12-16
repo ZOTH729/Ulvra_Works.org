@@ -265,6 +265,14 @@ def hash_access_password(password, salt):
     ).hex()
 
 
+def user_avatar_url(user_id, filename):
+    if not filename:
+        return None
+    avatar_path = USER_AVATAR_ROOT / filename
+    version = avatar_path.stat().st_mtime_ns if avatar_path.is_file() else 0
+    return f"/api/users/{user_id}/avatar?v={version}"
+
+
 def valid_user_csrf():
     supplied = request.headers.get("X-CSRF-Token", "")
     expected = session.get("access_csrf", "")
@@ -325,7 +333,7 @@ def access_status():
     if pending_state:
         with user_db() as db:
             row = db.execute(
-                "SELECT display_name, status, session_version FROM access_users WHERE id = ?",
+                "SELECT display_name, status, session_version, avatar_filename FROM access_users WHERE id = ?",
                 (pending_state,),
             ).fetchone()
         if not row or row["session_version"] != session.get("pending_access_session_version"):
@@ -338,7 +346,7 @@ def access_status():
             session["access_user_id"] = pending_state
             session["access_session_version"] = row["session_version"]
             session.permanent = True
-            user = {"name": row["display_name"]}
+            user = {"name": row["display_name"], "avatar": user_avatar_url(pending_state, row["avatar_filename"])}
         elif row["status"] == "pending":
             pending = True
         else:
@@ -356,11 +364,11 @@ def access_status():
         if user_id:
             with user_db() as db:
                 row = db.execute(
-                    "SELECT display_name, session_version FROM access_users WHERE id = ? AND status = 'approved'",
+                    "SELECT display_name, session_version, avatar_filename FROM access_users WHERE id = ? AND status = 'approved'",
                     (user_id,),
                 ).fetchone()
             if row and row["session_version"] == session.get("access_session_version"):
-                user = {"name": row["display_name"]}
+                user = {"name": row["display_name"], "avatar": user_avatar_url(user_id, row["avatar_filename"])}
     return jsonify({
         "authenticated": bool(user or session.get("abyssd_admin")),
         "pending": pending,
@@ -438,6 +446,67 @@ def access_register():
     }), 201
 
 
+@app.post("/api/auth/avatar")
+def update_user_avatar():
+    if not valid_user_csrf():
+        return jsonify({"error": "Sessão inválida. Atualize a página e tente novamente."}), 403
+
+    user_id = session.get("access_user_id")
+    if not user_id:
+        return jsonify({"error": "Entre novamente para alterar sua foto."}), 401
+
+    upload = request.files.get("avatar")
+    if not upload or not upload.filename:
+        return jsonify({"error": "Selecione uma imagem."}), 400
+
+    try:
+        raw_avatar = upload.stream.read(5 * 1024 * 1024 + 1)
+        if not raw_avatar:
+            return jsonify({"error": "O arquivo selecionado está vazio."}), 400
+        if len(raw_avatar) > 5 * 1024 * 1024:
+            return jsonify({"error": "A foto deve ter no máximo 5 MB."}), 413
+
+        with Image.open(io.BytesIO(raw_avatar)) as check:
+            check.verify()
+        with Image.open(io.BytesIO(raw_avatar)) as source:
+            image = ImageOps.exif_transpose(source)
+            has_alpha = "A" in image.getbands() or "transparency" in image.info
+            image = image.convert("RGBA" if has_alpha else "RGB")
+            image.thumbnail((512, 512), Image.Resampling.LANCZOS)
+            output = io.BytesIO()
+            image.save(output, format="WEBP", quality=86, method=6)
+            avatar_data = output.getvalue()
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError, Image.DecompressionBombWarning):
+        return jsonify({"error": "O arquivo selecionado não é uma imagem válida."}), 400
+    except Exception:
+        app.logger.exception("Falha ao processar nova foto de perfil")
+        return jsonify({"error": "Não foi possível processar essa foto."}), 400
+
+    with user_db() as db:
+        account = db.execute(
+            "SELECT avatar_filename FROM access_users WHERE id = ? AND status = 'approved'",
+            (user_id,),
+        ).fetchone()
+        if not account:
+            return jsonify({"error": "Conta não encontrada ou sem autorização."}), 403
+        filename = account["avatar_filename"] or f"{user_id}.webp"
+        avatar_path = USER_AVATAR_ROOT / filename
+        temp_path = USER_AVATAR_ROOT / f".{user_id}-{secrets.token_hex(6)}.uploading"
+        temp_path.write_bytes(avatar_data)
+        os.replace(temp_path, avatar_path)
+        db.execute(
+            "UPDATE access_users SET avatar_filename = ? WHERE id = ?",
+            (filename, user_id),
+        )
+
+    return jsonify({
+        "ok": True,
+        "user_id": user_id,
+        "avatar": user_avatar_url(user_id, filename),
+        "message": "Foto de perfil atualizada.",
+    })
+
+
 @app.get("/api/public/users")
 def public_users():
     with user_db() as db:
@@ -453,7 +522,7 @@ def public_users():
                 "id": row["id"],
                 "name": row["display_name"],
                 "status": row["status"],
-                "avatar": f"/api/users/{row['id']}/avatar" if row["avatar_filename"] else None,
+                "avatar": user_avatar_url(row["id"], row["avatar_filename"]),
             }
             for row in rows
         ]
@@ -472,7 +541,9 @@ def public_user_avatar(user_id):
     avatar_path = USER_AVATAR_ROOT / row["avatar_filename"]
     if not avatar_path.is_file():
         return "", 404
-    return send_file(avatar_path, mimetype="image/webp", conditional=True)
+    response = send_file(avatar_path, mimetype="image/webp", conditional=True, max_age=0)
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @app.post("/api/auth/login")
