@@ -21,6 +21,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
+import sqlite3
 from urllib.parse import urlsplit
 
 from flask import Flask, jsonify, request, send_file, send_from_directory, session
@@ -35,6 +36,7 @@ DISPLAY_IMAGE = INSTANCE_ROOT / "display-image.webp"
 SITE_BACKGROUND = INSTANCE_ROOT / "site-background.webp"
 SITE_BACKGROUND_VIDEO = INSTANCE_ROOT / "site-background-video"
 SITE_BACKGROUND_MUSIC = INSTANCE_ROOT / "site-background-music.mp3"
+USER_DB = INSTANCE_ROOT / "users.sqlite3"
 INSTANCE_ROOT.mkdir(parents=True, exist_ok=True)
 if not SESSION_KEY_FILE.exists():
     SESSION_KEY_FILE.write_text(secrets.token_urlsafe(48), encoding="utf-8")
@@ -49,7 +51,7 @@ MAX_ACTIVE_JOBS = max(1, min(int(os.environ.get("ABYSSD_MAX_JOBS", "2")), 4))
 JOB_TTL_SECONDS = int(os.environ.get("ABYSSD_JOB_TTL", "600"))
 
 app = Flask(__name__, static_folder="static", static_url_path="/static")
-app.config.update(MAX_CONTENT_LENGTH=220 * 1024 * 1024, SECRET_KEY=SESSION_KEY_FILE.read_text(encoding="utf-8").strip(), SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=os.environ.get("ABYSSD_COOKIE_SECURE", "0") == "1", PERMANENT_SESSION_LIFETIME=7200)
+app.config.update(MAX_CONTENT_LENGTH=220 * 1024 * 1024, SECRET_KEY=SESSION_KEY_FILE.read_text(encoding="utf-8").strip(), SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=os.environ.get("ABYSSD_COOKIE_SECURE", "0") == "1", PERMANENT_SESSION_LIFETIME=60 * 60 * 24 * 30, SESSION_REFRESH_EACH_REQUEST=True)
 Image.MAX_IMAGE_PIXELS = 40_000_000
 warnings.simplefilter("error", Image.DecompressionBombWarning)
 login_attempts = {}
@@ -193,6 +195,247 @@ def run_download(job_id, url, folder, media_type, quality, audio_format):
     except Exception:
         app.logger.exception("Falha no download %s", job_id)
         update_job(job_id, status="failed", error="O processamento falhou. Verifique o link e tente novamente.", progress=0)
+
+
+
+def user_db():
+    connection = sqlite3.connect(USER_DB, timeout=10)
+    connection.row_factory = sqlite3.Row
+    return connection
+
+
+def init_user_db():
+    with user_db() as db:
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS access_users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                display_name TEXT NOT NULL,
+                password_hash TEXT NOT NULL,
+                password_salt TEXT NOT NULL,
+                password_fingerprint TEXT NOT NULL UNIQUE,
+                status TEXT NOT NULL DEFAULT 'pending'
+                    CHECK(status IN ('pending', 'approved', 'rejected', 'blocked')),
+                session_version INTEGER NOT NULL DEFAULT 1,
+                created_at TEXT NOT NULL,
+                reviewed_at TEXT
+            )
+        """)
+        db.execute("CREATE INDEX IF NOT EXISTS idx_access_users_status ON access_users(status)")
+
+
+init_user_db()
+
+
+def password_fingerprint(password):
+    key = app.config["SECRET_KEY"].encode("utf-8")
+    return hmac.new(key, password.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def hash_access_password(password, salt):
+    return hashlib.scrypt(
+        password.encode("utf-8"), salt=salt, n=16384, r=8, p=1, dklen=64
+    ).hex()
+
+
+def valid_user_csrf():
+    supplied = request.headers.get("X-CSRF-Token", "")
+    expected = session.get("access_csrf", "")
+    return bool(supplied and expected and hmac.compare_digest(supplied, expected))
+
+
+@app.before_request
+def enforce_site_access():
+    path = request.path
+    public_paths = {
+        "/", "/login", "/register", "/api/auth/status",
+        "/api/auth/register", "/api/auth/login", "/api/auth/logout",
+        "/abyssd/admin", "/api/admin/status", "/api/admin/login",
+        "/api/health",
+    }
+    if path in public_paths or path.startswith(("/static/", "/assets/")):
+        return None
+    if path.startswith("/api/admin/"):
+        return None
+
+    if session.get("abyssd_admin"):
+        return None
+
+    user_id = session.get("access_user_id")
+    session_version = session.get("access_session_version")
+    if user_id is not None and session_version is not None:
+        with user_db() as db:
+            account = db.execute(
+                "SELECT status, session_version FROM access_users WHERE id = ?",
+                (user_id,),
+            ).fetchone()
+        if account and account["status"] == "approved" and account["session_version"] == session_version:
+            session.permanent = True
+            return None
+        session.pop("access_user_id", None)
+        session.pop("access_session_version", None)
+        session.pop("access_csrf", None)
+
+    if path.startswith("/api/"):
+        return jsonify({"error": "Acesso restrito. Entre com uma conta aprovada.", "login_required": True}), 401
+    return redirect("/login")
+
+
+@app.get("/login")
+@app.get("/register")
+def access_page():
+    return send_from_directory(ROOT / "abyssd", "access.html")
+
+
+@app.get("/api/auth/status")
+def access_status():
+    if not session.get("access_csrf"):
+        session["access_csrf"] = secrets.token_urlsafe(32)
+    user = None
+    user_id = session.get("access_user_id")
+    if user_id:
+        with user_db() as db:
+            row = db.execute(
+                "SELECT display_name FROM access_users WHERE id = ? AND status = 'approved'",
+                (user_id,),
+            ).fetchone()
+        if row:
+            user = {"name": row["display_name"]}
+    return jsonify({"authenticated": bool(user or session.get("abyssd_admin")), "user": user, "csrf": session["access_csrf"]})
+
+
+@app.post("/api/auth/register")
+def access_register():
+    if not valid_user_csrf():
+        return jsonify({"error": "Sessão inválida. Atualize a página e tente novamente."}), 403
+    ip = request.remote_addr or "unknown"
+    now = time.time()
+    attempts = [stamp for stamp in login_attempts.get("register:" + ip, []) if now - stamp < 3600]
+    if len(attempts) >= 5:
+        return jsonify({"error": "Muitos cadastros deste endereço. Tente novamente mais tarde."}), 429
+    data = request.get_json(silent=True) or {}
+    name = data.get("name", "")
+    password = data.get("password", "")
+    if not isinstance(name, str) or not isinstance(password, str):
+        return jsonify({"error": "Informe um nome e uma senha válidos."}), 400
+    name = " ".join(name.split())
+    if len(name) < 2 or len(name) > 40:
+        return jsonify({"error": "O nome deve ter entre 2 e 40 caracteres."}), 400
+    if len(password) < 12 or len(password) > 256:
+        return jsonify({"error": "A senha deve ter entre 12 e 256 caracteres."}), 400
+
+    fingerprint = password_fingerprint(password)
+    salt = secrets.token_bytes(16)
+    password_hash = hash_access_password(password, salt)
+    try:
+        with user_db() as db:
+            db.execute(
+                """INSERT INTO access_users
+                   (display_name, password_hash, password_salt, password_fingerprint, status, created_at)
+                   VALUES (?, ?, ?, ?, 'pending', ?)""",
+                (name, password_hash, salt.hex(), fingerprint, utc_now()),
+            )
+    except sqlite3.IntegrityError:
+        attempts.append(now)
+        login_attempts["register:" + ip] = attempts
+        return jsonify({"error": "Essa senha já está cadastrada. Escolha outra senha."}), 409
+    attempts.append(now)
+    login_attempts["register:" + ip] = attempts
+    return jsonify({"ok": True, "message": "Cadastro enviado. Aguarde a aprovação do administrador."}), 201
+
+
+@app.post("/api/auth/login")
+def access_login():
+    if not valid_user_csrf():
+        return jsonify({"error": "Sessão inválida. Atualize a página e tente novamente."}), 403
+    ip = request.remote_addr or "unknown"
+    now = time.time()
+    key = "user-login:" + ip
+    attempts = [stamp for stamp in login_attempts.get(key, []) if now - stamp < 900]
+    if len(attempts) >= 5:
+        return jsonify({"error": "Muitas tentativas. Aguarde 15 minutos."}), 429
+    data = request.get_json(silent=True) or {}
+    password = data.get("password", "")
+    if not isinstance(password, str) or not password:
+        return jsonify({"error": "Informe sua senha."}), 400
+    fingerprint = password_fingerprint(password)
+    with user_db() as db:
+        account = db.execute(
+            "SELECT id, password_hash, password_salt, status, session_version FROM access_users WHERE password_fingerprint = ?",
+            (fingerprint,),
+        ).fetchone()
+    if not account:
+        attempts.append(now)
+        login_attempts[key] = attempts
+        return jsonify({"error": "Senha não encontrada ou ainda não autorizada."}), 401
+    if account["status"] == "pending":
+        return jsonify({"error": "Seu cadastro ainda aguarda aprovação do administrador."}), 403
+    if account["status"] != "approved":
+        return jsonify({"error": "Este acesso não está autorizado. Entre em contato com o administrador."}), 403
+    try:
+        salt = bytes.fromhex(account["password_salt"])
+        candidate = hash_access_password(password, salt)
+        valid = hmac.compare_digest(candidate, account["password_hash"])
+    except (TypeError, ValueError):
+        valid = False
+    if not valid:
+        attempts.append(now)
+        login_attempts[key] = attempts
+        return jsonify({"error": "Senha incorreta."}), 401
+    login_attempts.pop(key, None)
+    session.clear()
+    session.permanent = True
+    session["access_user_id"] = account["id"]
+    session["access_session_version"] = account["session_version"]
+    session["access_csrf"] = secrets.token_urlsafe(32)
+    return jsonify({"ok": True, "message": "Acesso liberado.", "csrf": session["access_csrf"]})
+
+
+@app.post("/api/auth/logout")
+def access_logout():
+    if not valid_user_csrf():
+        return jsonify({"error": "Token de segurança inválido."}), 403
+    session.clear()
+    return jsonify({"ok": True})
+
+
+@app.get("/api/admin/users")
+@admin_required
+def admin_list_users():
+    with user_db() as db:
+        rows = db.execute(
+            """SELECT id, display_name, status, created_at
+               FROM access_users ORDER BY
+               CASE status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END,
+               id DESC"""
+        ).fetchall()
+    return jsonify({"users": [dict(row) for row in rows]})
+
+
+@app.post("/api/admin/users/<int:user_id>/<action>")
+@admin_required
+def admin_review_user(user_id, action):
+    if not valid_admin_csrf():
+        return jsonify({"error": "Token de segurança inválido."}), 403
+    transitions = {
+        "approve": "approved",
+        "reject": "rejected",
+        "block": "blocked",
+        "reactivate": "approved",
+    }
+    status = transitions.get(action)
+    if not status:
+        return jsonify({"error": "Ação inválida."}), 400
+    with user_db() as db:
+        cursor = db.execute(
+            """UPDATE access_users
+               SET status = ?, session_version = session_version + 1, reviewed_at = ?
+               WHERE id = ?""",
+            (status, utc_now(), user_id),
+        )
+        if cursor.rowcount == 0:
+            return jsonify({"error": "Cadastro não encontrado."}), 404
+    return jsonify({"ok": True, "message": "Status do acesso atualizado."})
+
 
 
 @app.get("/")
