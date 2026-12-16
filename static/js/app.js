@@ -915,16 +915,7 @@ $("#creatorLoadMore").addEventListener("click", () => {
   }
 });
 
-function setTheme(theme) {
-  document.documentElement.dataset.theme = theme;
-  const toggle = $("#themeToggle");
-  toggle.replaceChildren(icon(theme === "light" ? "moon" : "sun"));
-  toggle.setAttribute("aria-label", theme === "light" ? "Ativar tema escuro" : "Ativar tema claro");
-  try { localStorage.setItem("abyssd-theme", theme); } catch (_) {}
-  document.querySelector('meta[name="theme-color"]').content = theme === "light" ? "#f5f5f7" : "#101014";
-}
-let savedTheme = null;
-try { savedTheme = localStorage.getItem("abyssd-theme"); } catch (_) {}
-setTheme(savedTheme === "light" ? "light" : "dark");
-$("#themeToggle").addEventListener("click", () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
-
+document.documentElement.dataset.theme = "dark";
+try { localStorage.removeItem("abyssd-theme"); } catch (_) {}
+const themeColor = document.querySelector('meta[name="theme-color"]');
+if (themeColor) themeColor.content = "#101014";
