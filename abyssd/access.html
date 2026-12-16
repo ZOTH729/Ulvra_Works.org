@@ -23,7 +23,18 @@ button{border:0;border-radius:10px;padding:13px 16px;background:#eeeef2;color:#1
 <section id="recoveryView" hidden><h1>Recuperar conta</h1><p>Informe o nome de identificação usado no cadastro. O sistema vai gerar um código para você enviar ao administrador.</p>
 <form id="recoveryRequestForm"><label for="recoveryName">Nome de identificação</label><input id="recoveryName" maxlength="40" required><button type="submit">Gerar código de recuperação</button></form>
 <div class="hint" id="recoveryCodeBox" hidden><strong>Seu código de recuperação (27 caracteres)</strong><input id="recoveryCode" readonly autocomplete="off" spellcheck="false" style="margin:10px 0"><button type="button" id="copyRecoveryCode">Copiar código</button><p id="whatsappHint">Envie este código ao administrador pelo WhatsApp. Ele precisa confirmar a solicitação no painel administrativo. O código expira em 1 hora.</p><button type="button" id="openWhatsApp" hidden>Enviar pelo WhatsApp</button></div>
-<form id="recoveryCompleteForm" hidden><label for="completeName">Nome de identificação</label><input id="completeName" maxlength="40" required><label for="completeCode">Código de recuperação</label><input id="completeCode" maxlength="27" required><label for="newRecoveryPassword">Nova senha</label><input id="newRecoveryPassword" type="password" minlength="10" maxlength="256" required><button type="submit">Redefinir senha</button></form>
+<div class="hint recovery-steps" id="recoverySteps" hidden>
+<strong>Etapas para recuperar sua conta</strong>
+<ol>
+<li id="stepCode">Código gerado. Copie o código abaixo.</li>
+<li id="stepSend">Envie o código ao administrador pelo WhatsApp.</li>
+<li id="stepApprove">Aguarde a conferência e aprovação no painel administrativo.</li>
+<li id="stepPassword">Depois da aprovação, gere sua nova senha automaticamente.</li>
+</ol>
+<p id="recoveryProgress">Etapa 1 de 4 · Envie o código ao administrador.</p>
+<button type="button" id="generateNewPassword" disabled>Aguardando aprovação</button>
+<div id="recoveredCredential" hidden><strong>Sua nova senha de acesso</strong><input id="recoveredPassword" readonly autocomplete="off" spellcheck="false" style="margin:10px 0"><button type="button" id="copyRecoveredPassword">Copiar nova senha</button><p>Guarde esta senha em local seguro. Ela será exibida somente agora. Depois, volte ao login e use a nova senha.</p></div>
+</div>
 <p class="switch">Lembrou sua senha? <button type="button" id="backToLogin">Voltar ao login</button></p></section>
 <section id="registerView" hidden><h1>Solicitar acesso</h1><p>Escolha um nome para identificação e crie sua senha. O acesso só será liberado após a aprovação do administrador.</p>
 <form id="registerForm" enctype="multipart/form-data"><label for="displayName">Nome de identificação</label><input id="displayName" maxlength="40" autocomplete="nickname" required>
@@ -43,9 +54,56 @@ function showRecovery(){ $("#loginView").hidden=true;$("#registerView").hidden=t
 $("#showRecovery").addEventListener("click",showRecovery);$("#backToLogin").addEventListener("click",()=>{ $("#recoveryView").hidden=true;$("#loginView").hidden=false;$("#hint").hidden=false;$("#message").textContent="";});
 $("#showRegister").addEventListener("click",()=>view(true));$("#showLogin").addEventListener("click",()=>view(false));let waitingTimer=null;async function checkApproval(){try{const response=await fetch("/api/auth/status",{cache:"no-store"});const data=await response.json();if(data.authenticated){$("#waitingScreen").classList.add("unlocked");$("#waitingState").textContent="ACESSO AUTORIZADO";$("#waitingTitle").textContent="Cadeado desbloqueado";$("#waitingText").textContent="Seu acesso foi liberado. Entrando no Abyssd...";clearInterval(waitingTimer);setTimeout(()=>location.replace("/abyssd/"),1100);return;}if(data.rejected){clearInterval(waitingTimer);$("#waitingScreen").hidden=true;$("#loginView").hidden=false;$("#message").textContent=data.message||"Cadastro não aprovado.";return;}if(data.pending){waitingTimer=setTimeout(checkApproval,2500);return;}}catch(_){}waitingTimer=setTimeout(checkApproval,5000);}function showWaiting(){ $("#loginView").hidden=true;$("#registerView").hidden=true;$("#hint").hidden=true;$("#message").textContent="";$("#waitingScreen").hidden=false;history.replaceState(null,"","/login");checkApproval();}
 $("#loginForm").addEventListener("submit",async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;$("#message").classList.remove("error");$("#message").textContent="Verificando acesso...";try{const data=await api("/api/auth/login",{password:$("#loginPassword").value});if(data.pending){showWaiting();}else{location.replace("/abyssd/");}}catch(error){$("#message").textContent=error.message;if(error.code==="account_blocked")$("#message").classList.add("error");}finally{button.disabled=false;}});
-$("#recoveryRequestForm").addEventListener("submit",async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;$("#message").textContent="Gerando código...";$("#recoveryCodeBox").hidden=true;try{const data=await api("/api/auth/recovery/request",{name:$("#recoveryName").value});$("#recoveryCode").value=data.code;$("#recoveryCodeBox").hidden=false;$("#completeName").value=$("#recoveryName").value;$("#completeCode").value=data.code;if(data.whatsapp_url){$("#openWhatsApp").hidden=false;$("#openWhatsApp").onclick=()=>window.open(data.whatsapp_url,"_blank","noopener");$("#whatsappHint").textContent="Envie o código ao administrador pelo WhatsApp. Após a confirmação no painel, volte aqui para redefinir sua senha. O código expira em 1 hora.";}else{$("#openWhatsApp").hidden=true;$("#whatsappHint").textContent="O código foi gerado. Envie-o manualmente ao administrador pelo WhatsApp. O atalho será habilitado quando o número administrativo for configurado. Expira em 1 hora.";}$("#recoveryCompleteForm").hidden=false;$("#message").textContent="Código gerado. Aguarde a confirmação do administrador.";}catch(error){$("#message").textContent=error.message;}finally{button.disabled=false;}});
+let recoveryPoll=null,recoveryName="",recoveryCode="";
+function stopRecoveryPoll(){if(recoveryPoll){clearTimeout(recoveryPoll);recoveryPoll=null;}}
+async function pollRecoveryApproval(){
+  try{
+    const state=await api("/api/auth/recovery/status",{name:recoveryName,code:recoveryCode});
+    if(state.approved){
+      stopRecoveryPoll();
+      $("#stepApprove").textContent="Solicitação aprovada pelo administrador.";
+      $("#stepPassword").textContent="Agora gere sua nova senha automaticamente.";
+      $("#recoveryProgress").textContent="Etapa 4 de 4 · Aprovado. Sua nova senha já pode ser gerada.";
+      const button=$("#generateNewPassword");button.disabled=false;button.textContent="Gerar minha nova senha";
+      $("#message").textContent="Sua solicitação foi aprovada. Continue para gerar a nova senha.";
+      return;
+    }
+    if(state.expired){stopRecoveryPoll();$("#recoveryProgress").textContent="Código expirado. Inicie uma nova solicitação.";$("#message").textContent="O código expirou. Gere outro para continuar.";return;}
+    $("#recoveryProgress").textContent="Etapa 3 de 4 · Aguardando a aprovação do administrador...";
+  }catch(error){if(error.message.includes("expirado")){stopRecoveryPoll();$("#recoveryProgress").textContent="Código expirado. Inicie uma nova solicitação.";return;}}
+  recoveryPoll=setTimeout(pollRecoveryApproval,5000);
+}
+$("#recoveryRequestForm").addEventListener("submit",async e=>{
+  e.preventDefault();const button=e.submitter;button.disabled=true;$("#message").textContent="Gerando código de recuperação...";$("#recoveryCodeBox").hidden=true;$("#recoverySteps").hidden=true;stopRecoveryPoll();
+  try{
+    const data=await api("/api/auth/recovery/request",{name:$("#recoveryName").value});
+    recoveryName=$("#recoveryName").value;recoveryCode=data.code;
+    $("#recoveryCode").value=data.code;$("#recoveryCodeBox").hidden=false;$("#recoverySteps").hidden=false;
+    $("#stepCode").textContent="Código de 27 caracteres gerado. Copie-o.";
+    $("#stepSend").textContent="Envie o código ao administrador pelo WhatsApp.";
+    $("#stepApprove").textContent="Aguardando o administrador conferir o código.";
+    $("#stepPassword").textContent="Após a aprovação, gere sua nova senha.";
+    $("#recoveryProgress").textContent="Etapa 1 de 4 · Código gerado. Envie-o ao administrador.";
+    $("#generateNewPassword").disabled=true;$("#generateNewPassword").textContent="Aguardando aprovação";
+    if(data.whatsapp_url){$("#openWhatsApp").hidden=false;$("#openWhatsApp").onclick=()=>window.open(data.whatsapp_url,"_blank","noopener");$("#whatsappHint").textContent="Copie o código ou use o botão abaixo para enviá-lo ao administrador. Depois, mantenha esta página aberta enquanto aguarda a aprovação. Expira em 1 hora.";}
+    else{$("#openWhatsApp").hidden=true;$("#whatsappHint").textContent="Copie o código e envie manualmente ao administrador pelo WhatsApp. Mantenha esta página aberta enquanto aguarda a aprovação. O atalho automático será habilitado quando o número for configurado. Expira em 1 hora.";}
+    $("#message").textContent="Código criado. Siga as etapas exibidas na tela.";
+    recoveryPoll=setTimeout(pollRecoveryApproval,5000);
+  }catch(error){$("#message").textContent=error.message;}
+  finally{button.disabled=false;}
+});
 $("#copyRecoveryCode").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("#recoveryCode").value);$("#copyRecoveryCode").textContent="Copiado";}catch(_){$("#recoveryCode").select();document.execCommand("copy");$("#copyRecoveryCode").textContent="Copiado";}});
-$("#recoveryCompleteForm").addEventListener("submit",async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{const data=await api("/api/auth/recovery/complete",{name:$("#completeName").value,code:$("#completeCode").value,new_password:$("#newRecoveryPassword").value});$("#message").textContent=data.message;$("#recoveryView").hidden=true;$("#loginView").hidden=false;$("#hint").hidden=false;$("#loginPassword").value="";}catch(error){$("#message").textContent=error.message;}finally{button.disabled=false;}});
+$("#generateNewPassword").addEventListener("click",async()=>{
+  const button=$("#generateNewPassword");if(button.disabled)return;button.disabled=true;button.textContent="Gerando senha...";
+  try{
+    const data=await api("/api/auth/recovery/complete",{name:recoveryName,code:recoveryCode});
+    $("#recoveredPassword").value=data.generated_password;$("#recoveredCredential").hidden=false;
+    $("#recoveryProgress").textContent="Concluído · Sua nova senha foi gerada.";
+    $("#message").textContent="Recuperação concluída. Copie e guarde sua nova senha.";
+    button.hidden=true;
+  }catch(error){$("#message").textContent=error.message;button.disabled=false;button.textContent="Tentar novamente";}
+});
+$("#copyRecoveredPassword").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("#recoveredPassword").value);$("#copyRecoveredPassword").textContent="Copiada";}catch(_){$("#recoveredPassword").select();document.execCommand("copy");$("#copyRecoveredPassword").textContent="Copiada";}});
 $("#avatarFile").addEventListener("change",()=>{const file=$("#avatarFile").files[0];const preview=$("#avatarPreview");if(!file){preview.hidden=true;preview.removeAttribute("src");return;}if(!file.type.startsWith("image/")){fileInputError("Selecione um arquivo de imagem.");return;}if(file.size>5*1024*1024){fileInputError("A foto deve ter no máximo 5 MB.");$("#avatarFile").value="";return;}preview.src=URL.createObjectURL(file);preview.hidden=false;});function fileInputError(message){$("#message").textContent=message;}
 $("#registerForm").addEventListener("submit",async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;$("#message").textContent="Gerando credencial e enviando cadastro...";$("#generatedCredential").hidden=true;try{const formData=new FormData();formData.append("name",$("#displayName").value);const avatar=$("#avatarFile").files[0];if(avatar)formData.append("avatar",avatar);const response=await fetch("/api/auth/register",{method:"POST",headers:{"X-CSRF-Token":csrf},body:formData});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Não foi possível concluir o cadastro.");$("#registerForm").reset();$("#avatarPreview").hidden=true;$("#registerForm").hidden=true;$("#generatedPassword").value=data.generated_password||"";$("#generatedCredential").hidden=false;$("#message").textContent=data.message;$("#hint").hidden=true;}catch(error){$("#message").textContent=error.message;}finally{button.disabled=false;}});
 $("#copyGeneratedPassword").addEventListener("click",async()=>{const value=$("#generatedPassword").value;try{await navigator.clipboard.writeText(value);$("#copyGeneratedPassword").textContent="Copiada";}catch(_){$("#generatedPassword").select();document.execCommand("copy");$("#copyGeneratedPassword").textContent="Copiada";}});
