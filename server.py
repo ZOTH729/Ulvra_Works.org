@@ -277,6 +277,7 @@ def enforce_site_access():
     public_paths = {
         "/login", "/register", "/api/auth/status",
         "/api/auth/register", "/api/auth/login", "/api/auth/logout",
+        "/api/auth/recovery/request", "/api/auth/recovery/complete",
         "/abyssd/admin", "/api/admin/status", "/api/admin/login",
         "/api/health",
     }
