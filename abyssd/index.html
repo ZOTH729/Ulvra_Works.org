@@ -11,29 +11,6 @@
 <body>
 <div class="app-shell" id="appShell">
   <video class="site-background-video" id="siteBackgroundVideo" autoplay muted loop playsinline aria-hidden="true" hidden></video>
-  <aside class="dashboard-sidebar" aria-label="Navegação principal">
-    <a class="sidebar-brand" href="/" aria-label="Abyssd.io início">
-      <span class="sidebar-brand-mark">a</span><span>abyssd<span>.</span>io</span>
-    </a>
-    <div class="sidebar-label">WORKSPACE</div>
-    <nav class="sidebar-nav">
-      <a class="is-active" href="#search"><span class="nav-icon">⌕</span> Visão geral</a>
-      <a href="#resultsSection"><span class="nav-icon">▤</span> Resultados</a>
-      <a href="#permittedUsersSection"><span class="nav-icon">◉</span> Comunidade</a>
-    </nav>
-    <div class="sidebar-label platform-label">PLATAFORMAS</div>
-    <nav class="platform-nav" aria-label="Plataformas disponíveis">
-      <a href="#search" data-platform="youtube"><span class="platform-icon youtube-icon">▶</span>YouTube</a>
-      <a href="#search" data-platform="tiktok"><span class="platform-icon tiktok-icon">♪</span>TikTok</a>
-      <a href="#search" data-platform="soundcloud"><span class="platform-icon soundcloud-icon">☁</span>SoundCloud</a>
-      <a href="#search" data-platform="instagram"><span class="platform-icon instagram-icon">◎</span>Instagram</a>
-    </nav>
-    <div class="sidebar-bottom">
-      <span class="sidebar-status-dot"></span>
-      <div><strong>ABYSSD WORKSPACE</strong><small>Media search &amp; download</small></div>
-    </div>
-    <button class="sidebar-collapse" id="sidebarCollapse" type="button" aria-label="Recolher menu" title="Recolher menu">‹</button>
-  </aside>
   <div class="dashboard-main">
   <main class="main-content" id="home">
     <header class="topbar">
@@ -139,21 +116,6 @@
 <button class="music-toggle" id="musicToggle" type="button" aria-label="Reproduzir música" hidden>♫ Música</button>
 <div class="toast-region" id="toastRegion" aria-live="polite"></div>
 <script src="/static/js/app.js" defer></script>
-<script>
-(() => {
-  const shell = document.getElementById("appShell");
-  const button = document.getElementById("sidebarCollapse");
-  if (!shell || !button) return;
-  let collapsed = false;
-  button.addEventListener("click", () => {
-    collapsed = !collapsed;
-    shell.classList.toggle("sidebar-collapsed", collapsed);
-    button.textContent = collapsed ? "›" : "‹";
-    button.setAttribute("aria-label", collapsed ? "Expandir menu" : "Recolher menu");
-    button.title = collapsed ? "Expandir menu" : "Recolher menu";
-  });
-})();
-</script>
 <script>
   const heroImage = document.getElementById("heroImage");
   const heroFrame = heroImage?.closest(".hero-image-frame");
