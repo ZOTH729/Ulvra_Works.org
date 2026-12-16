@@ -16,6 +16,7 @@ import warnings
 import ipaddress
 import socket
 from functools import wraps
+from contextlib import contextmanager
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 from concurrent.futures import ThreadPoolExecutor
@@ -198,10 +199,18 @@ def run_download(job_id, url, folder, media_type, quality, audio_format):
 
 
 
+@contextmanager
 def user_db():
     connection = sqlite3.connect(USER_DB, timeout=10)
     connection.row_factory = sqlite3.Row
-    return connection
+    try:
+        yield connection
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
 
 
 def init_user_db():
