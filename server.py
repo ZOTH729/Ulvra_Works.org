@@ -237,6 +237,18 @@ def init_user_db():
         if "avatar_filename" not in columns:
             db.execute("ALTER TABLE access_users ADD COLUMN avatar_filename TEXT")
         db.execute("CREATE INDEX IF NOT EXISTS idx_access_users_status ON access_users(status)")
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS password_recovery_requests (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL REFERENCES access_users(id) ON DELETE CASCADE,
+                code_hash TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                expires_at TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'pending'
+                    CHECK(status IN ('pending', 'approved', 'used', 'rejected', 'expired'))
+            )
+        """)
+        db.execute("CREATE INDEX IF NOT EXISTS idx_recovery_status ON password_recovery_requests(status, created_at)")
 
 
 init_user_db()
@@ -530,6 +542,86 @@ def access_login():
     session["access_csrf"] = secrets.token_urlsafe(32)
     return jsonify({"ok": True, "message": "Acesso liberado.", "csrf": session["access_csrf"]})
 
+@app.post("/api/auth/recovery/request")
+def request_password_recovery():
+    if not valid_user_csrf():
+        return jsonify({"error": "Sessão inválida. Atualize a página."}), 403
+    data = request.get_json(silent=True) or {}
+    name = " ".join(str(data.get("name", "")).split())[:40]
+    if len(name) < 2:
+        return jsonify({"error": "Informe o nome usado no cadastro."}), 400
+    with user_db() as db:
+        matches = db.execute(
+            "SELECT id FROM access_users WHERE display_name = ? COLLATE NOCASE",
+            (name,),
+        ).fetchall()
+        if len(matches) != 1:
+            return jsonify({"error": "Não foi possível localizar uma conta única com esse nome. Confira o nome com o administrador."}), 404
+        user_id = matches[0]["id"]
+        active = db.execute(
+            "SELECT id FROM password_recovery_requests WHERE user_id = ? AND status IN ('pending','approved') AND expires_at > ?",
+            (user_id, utc_now()),
+        ).fetchone()
+        if active:
+            return jsonify({"error": "Já existe uma solicitação de recuperação ativa para essa conta."}), 409
+        alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz!@#$%&*+-=?"
+        code = "".join(secrets.choice(alphabet) for _ in range(27))
+        code_hash = hmac.new(app.config["SECRET_KEY"].encode(), code.encode(), hashlib.sha256).hexdigest()
+        now = datetime.now(timezone.utc)
+        expires = now.timestamp() + 3600
+        expires_at = datetime.fromtimestamp(expires, timezone.utc).isoformat()
+        db.execute(
+            "INSERT INTO password_recovery_requests (user_id, code_hash, created_at, expires_at, status) VALUES (?, ?, ?, ?, 'pending')",
+            (user_id, code_hash, now.isoformat(), expires_at),
+        )
+    phone = re.sub(r"\\D", "", os.environ.get("ABYSSD_ADMIN_WHATSAPP", ""))
+    message = "Olá, solicito a recuperação da minha conta no Abyssd. Meu código de verificação é: " + code
+    whatsapp_url = "https://wa.me/" + phone + "?text=" + __import__("urllib.parse", fromlist=["quote"]).quote(message) if phone else None
+    return jsonify({"ok": True, "code": code, "whatsapp_url": whatsapp_url, "expires_in": 3600})
+
+
+@app.post("/api/auth/recovery/complete")
+def complete_password_recovery():
+    if not valid_user_csrf():
+        return jsonify({"error": "Sessão inválida. Atualize a página."}), 403
+    data = request.get_json(silent=True) or {}
+    name = " ".join(str(data.get("name", "")).split())[:40]
+    code = str(data.get("code", "")).strip()
+    password = data.get("new_password", "")
+    if len(code) != 27 or not isinstance(password, str) or len(password) < 10 or len(password) > 256:
+        return jsonify({"error": "Informe o código completo e uma nova senha de 10 a 256 caracteres."}), 400
+    code_hash = hmac.new(app.config["SECRET_KEY"].encode(), code.encode(), hashlib.sha256).hexdigest()
+    with user_db() as db:
+        rows = db.execute(
+            """SELECT r.id AS request_id, r.user_id, r.code_hash, r.status, r.expires_at,
+                      u.password_salt
+               FROM password_recovery_requests r JOIN access_users u ON u.id = r.user_id
+               WHERE u.display_name = ? COLLATE NOCASE AND r.status = 'approved'
+               ORDER BY r.id DESC LIMIT 1""",
+            (name,),
+        ).fetchone()
+        if not rows or rows["expires_at"] <= utc_now() or not hmac.compare_digest(rows["code_hash"], code_hash):
+            return jsonify({"error": "Código inválido, expirado ou ainda não aprovado pelo administrador."}), 403
+        salt = secrets.token_bytes(16)
+        password_hash = hash_access_password(password, salt)
+        fingerprint = password_fingerprint(password)
+        try:
+            db.execute(
+                """UPDATE access_users SET password_hash = ?, password_salt = ?,
+                   password_fingerprint = ?, session_version = session_version + 1
+                   WHERE id = ?""",
+                (password_hash, salt.hex(), fingerprint, rows["user_id"]),
+            )
+        except sqlite3.IntegrityError:
+            return jsonify({"error": "Essa senha já está em uso. Escolha outra."}), 409
+        db.execute(
+            "UPDATE password_recovery_requests SET status = 'used' WHERE id = ?",
+            (rows["request_id"],),
+        )
+    session.clear()
+    return jsonify({"ok": True, "message": "Senha redefinida. Agora você já pode entrar."})
+
+
 @app.post("/api/auth/logout")
 def access_logout():
     if not valid_user_csrf():
@@ -558,6 +650,43 @@ def admin_list_users():
                id DESC"""
         ).fetchall()
     return jsonify({"users": [dict(row) for row in rows]})
+
+
+@app.get("/api/admin/recovery-requests")
+@admin_required
+def admin_recovery_requests():
+    with user_db() as db:
+        rows = db.execute(
+            """SELECT r.id, r.user_id, u.display_name, r.created_at, r.expires_at
+               FROM password_recovery_requests r JOIN access_users u ON u.id = r.user_id
+               WHERE r.status = 'pending' AND r.expires_at > ?
+               ORDER BY r.id DESC""",
+            (utc_now(),),
+        ).fetchall()
+    return jsonify({"requests": [dict(row) for row in rows]})
+
+
+@app.post("/api/admin/recovery-requests/<int:request_id>/review")
+@admin_required
+def admin_review_recovery(request_id):
+    if not valid_admin_csrf():
+        return jsonify({"error": "Token de segurança inválido."}), 403
+    data = request.get_json(silent=True) or {}
+    code = str(data.get("code", "")).strip()
+    if len(code) != 27:
+        return jsonify({"error": "Informe o código de 27 caracteres recebido pelo WhatsApp."}), 400
+    code_hash = hmac.new(app.config["SECRET_KEY"].encode(), code.encode(), hashlib.sha256).hexdigest()
+    with user_db() as db:
+        row = db.execute(
+            "SELECT code_hash, expires_at, status FROM password_recovery_requests WHERE id = ?",
+            (request_id,),
+        ).fetchone()
+        if not row or row["status"] != "pending" or row["expires_at"] <= utc_now():
+            return jsonify({"error": "Solicitação inexistente ou expirada."}), 404
+        if not hmac.compare_digest(row["code_hash"], code_hash):
+            return jsonify({"error": "O código não confere."}), 403
+        db.execute("UPDATE password_recovery_requests SET status = 'approved' WHERE id = ?", (request_id,))
+    return jsonify({"ok": True, "message": "Código confirmado. A pessoa já pode redefinir a senha."})
 
 
 @app.post("/api/admin/users/<int:user_id>/<action>")
