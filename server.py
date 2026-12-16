@@ -593,7 +593,7 @@ def password_recovery_status():
     code_hash = hmac.new(app.config["SECRET_KEY"].encode(), code.encode(), hashlib.sha256).hexdigest()
     with user_db() as db:
         row = db.execute(
-            """SELECT r.status, r.expires_at FROM password_recovery_requests r
+            """SELECT r.status, r.expires_at, r.code_hash FROM password_recovery_requests r
                JOIN access_users u ON u.id = r.user_id
                WHERE u.display_name = ? COLLATE NOCASE
                ORDER BY r.id DESC LIMIT 1""",
@@ -601,10 +601,7 @@ def password_recovery_status():
         ).fetchone()
     if not row or row["expires_at"] <= utc_now():
         return jsonify({"approved": False, "expired": True})
-    if not hmac.compare_digest(
-        hmac.new(app.config["SECRET_KEY"].encode(), code.encode(), hashlib.sha256).hexdigest(),
-        code_hash,
-    ):
+    if not hmac.compare_digest(row["code_hash"], code_hash):
         return jsonify({"error": "Código não confere."}), 403
     return jsonify({"approved": row["status"] == "approved", "expired": row["status"] in ("expired", "rejected", "used")})
 
