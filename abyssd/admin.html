@@ -206,14 +206,24 @@
         const title = document.createElement("strong"); title.textContent = item.display_name + " · Conta #" + item.user_id;
         const date = document.createElement("small"); date.textContent = "Solicitado: " + new Date(item.created_at).toLocaleString("pt-BR") + " · Expira: " + new Date(item.expires_at).toLocaleString("pt-BR");
         const code = document.createElement("input"); code.placeholder = "Cole o código de 27 caracteres recebido"; code.maxLength = 27; code.autocomplete = "off";
+        const actions = document.createElement("div"); actions.className = "admin-user-actions";
         const approve = document.createElement("button"); approve.type = "button"; approve.className = "admin-button"; approve.textContent = "Conferir e aprovar";
         approve.addEventListener("click", async () => {
           approve.disabled = true;
-          try { await request("/api/admin/recovery-requests/" + item.id + "/review", {method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify({code:code.value})}); $("#recoveryMessage").textContent = "Código confirmado. O usuário já pode redefinir a senha."; await refreshRecovery(); }
+          try { await request("/api/admin/recovery-requests/" + item.id + "/review", {method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify({action:"approve",code:code.value})}); $("#recoveryMessage").textContent = "Código confirmado. O usuário já pode redefinir a senha."; await refreshRecovery(); }
           catch(error) { $("#recoveryMessage").textContent = error.message; }
           finally { approve.disabled = false; }
         });
-        row.append(title,date,code,approve); list.append(row);
+        const reject = document.createElement("button"); reject.type = "button"; reject.className = "admin-button secondary"; reject.textContent = "Negar solicitação";
+        reject.addEventListener("click", async () => {
+          if (!confirm("Negar esta recuperação? A pessoa poderá solicitar um novo código e a senha atual não será alterada.")) return;
+          reject.disabled = true;
+          try { await request("/api/admin/recovery-requests/" + item.id + "/review", {method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify({action:"reject"})}); $("#recoveryMessage").textContent = "Solicitação negada. A pessoa já pode gerar um novo código."; await refreshRecovery(); }
+          catch(error) { $("#recoveryMessage").textContent = error.message; }
+          finally { reject.disabled = false; }
+        });
+        actions.append(approve,reject);
+        row.append(title,date,code,actions); list.append(row);
       });
     } catch(error) { $("#recoveryMessage").textContent = error.message; }
   }
