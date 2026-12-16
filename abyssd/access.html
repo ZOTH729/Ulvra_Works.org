@@ -21,9 +21,10 @@ button{border:0;border-radius:10px;padding:13px 16px;background:#eeeef2;color:#1
 <p class="switch">Ainda não tem acesso? <button type="button" id="showRegister">Solicitar cadastro</button></p></section>
 <section id="registerView" hidden><h1>Solicitar acesso</h1><p>Escolha um nome para identificação e crie sua senha. O acesso só será liberado após a aprovação do administrador.</p>
 <form id="registerForm"><label for="displayName">Nome de identificação</label><input id="displayName" maxlength="40" autocomplete="nickname" required>
-<label for="registerPassword">Criar senha (mínimo de 12 caracteres)</label><input id="registerPassword" type="password" minlength="12" maxlength="256" autocomplete="new-password" required>
-<label for="confirmPassword">Confirmar senha</label><input id="confirmPassword" type="password" minlength="12" maxlength="256" autocomplete="new-password" required>
-<button type="submit">Enviar cadastro</button></form><p class="switch">Já solicitou acesso? <button type="button" id="showLogin">Voltar ao login</button></p></section>
+<p>A senha será gerada automaticamente pelo sistema e exibida uma única vez após o cadastro.</p>
+<button type="submit">Gerar acesso e enviar cadastro</button></form>
+<div id="generatedCredential" class="hint" hidden><strong>Sua senha de acesso</strong><input id="generatedPassword" type="text" readonly autocomplete="off" spellcheck="false" style="margin:10px 0;background:#101015;color:#fff"><button type="button" id="copyGeneratedPassword">Copiar senha</button><p>Guarde essa senha em um local seguro. Ela não será exibida novamente. Você poderá entrar depois que o administrador aprovar seu cadastro.</p></div>
+<p class="switch">Já solicitou acesso? <button type="button" id="showLogin">Voltar ao login</button></p></section>
 <p class="message" id="message" role="status" aria-live="polite"></p><div class="hint" id="hint">As senhas são individuais. O nome é apenas para identificação. Não compartilhe sua senha.</div>
 </main>
 <script>
@@ -33,7 +34,8 @@ async function api(path,body){const response=await fetch(path,{method:"POST",hea
 function view(register){$("#loginView").hidden=register;$("#registerView").hidden=!register;$("#message").textContent="";$("#hint").hidden=register;history.replaceState(null,"",register?"/register":"/login");}
 $("#showRegister").addEventListener("click",()=>view(true));$("#showLogin").addEventListener("click",()=>view(false));
 $("#loginForm").addEventListener("submit",async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;$("#message").textContent="Verificando acesso...";try{await api("/api/auth/login",{password:$("#loginPassword").value});location.replace("/abyssd/");}catch(error){$("#message").textContent=error.message;}finally{button.disabled=false;}});
-$("#registerForm").addEventListener("submit",async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;const password=$("#registerPassword").value;if(password!==$("#confirmPassword").value){$("#message").textContent="As senhas não coincidem.";button.disabled=false;return;}$("#message").textContent="Enviando cadastro...";try{const data=await api("/api/auth/register",{name:$("#displayName").value,password});$("#registerForm").reset();$("#message").textContent=data.message;}catch(error){$("#message").textContent=error.message;}finally{button.disabled=false;}});
+$("#registerForm").addEventListener("submit",async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;$("#message").textContent="Gerando credencial e enviando cadastro...";$("#generatedCredential").hidden=true;try{const data=await api("/api/auth/register",{name:$("#displayName").value});$("#registerForm").reset();$("#generatedPassword").value=data.generated_password||"";$("#generatedCredential").hidden=false;$("#message").textContent=data.message;$("#hint").hidden=true;}catch(error){$("#message").textContent=error.message;}finally{button.disabled=false;}});
+$("#copyGeneratedPassword").addEventListener("click",async()=>{const value=$("#generatedPassword").value;try{await navigator.clipboard.writeText(value);$("#copyGeneratedPassword").textContent="Copiada";}catch(_){$("#generatedPassword").select();document.execCommand("copy");$("#copyGeneratedPassword").textContent="Copiada";}});
 (async()=>{try{const response=await fetch("/api/auth/status");const data=await response.json();csrf=data.csrf||"";if(data.authenticated)location.replace("/abyssd/");if(location.pathname==="/register")view(true);}catch(_){$("#message").textContent="Não foi possível conectar ao servidor.";}})();
 })();
 </script></body></html>
