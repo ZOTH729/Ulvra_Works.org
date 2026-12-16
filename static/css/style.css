@@ -1019,13 +1019,18 @@ body.music-gate-open { overflow: hidden; }
   font-size: 9px;
 }
 .permitted-user-card > span {
-  display: none;
+  display: inline;
+  margin-left: 1px;
+  color: var(--green);
+  font-size: 8px;
+  white-space: nowrap;
 }
 .permitted-user-card.is-blocked {
-  opacity: .55;
+  opacity: .7;
 }
 .permitted-user-card.is-blocked > span {
-  display: none;
+  display: inline;
+  color: #ff6574;
 }
 .permitted-users-grid .users-loading {
   padding: 5px 8px;
