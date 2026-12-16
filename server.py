@@ -323,15 +323,14 @@ def access_register():
         return jsonify({"error": "Muitos cadastros deste endereço. Tente novamente mais tarde."}), 429
     data = request.get_json(silent=True) or {}
     name = data.get("name", "")
-    password = data.get("password", "")
-    if not isinstance(name, str) or not isinstance(password, str):
-        return jsonify({"error": "Informe um nome e uma senha válidos."}), 400
+    if not isinstance(name, str):
+        return jsonify({"error": "Informe um nome válido."}), 400
     name = " ".join(name.split())
     if len(name) < 2 or len(name) > 40:
         return jsonify({"error": "O nome deve ter entre 2 e 40 caracteres."}), 400
-    if len(password) < 12 or len(password) > 256:
-        return jsonify({"error": "A senha deve ter entre 12 e 256 caracteres."}), 400
 
+    # Gera uma credencial aleatória com 192 bits de entropia.
+    password = secrets.token_urlsafe(24)
     fingerprint = password_fingerprint(password)
     salt = secrets.token_bytes(16)
     password_hash = hash_access_password(password, salt)
@@ -349,7 +348,11 @@ def access_register():
         return jsonify({"error": "Essa senha já está cadastrada. Escolha outra senha."}), 409
     attempts.append(now)
     login_attempts["register:" + ip] = attempts
-    return jsonify({"ok": True, "message": "Cadastro enviado. Aguarde a aprovação do administrador."}), 201
+    return jsonify({
+        "ok": True,
+        "message": "Cadastro enviado. Guarde a senha abaixo. O acesso será liberado após a aprovação do administrador.",
+        "generated_password": password,
+    }), 201
 
 
 @app.post("/api/auth/login")
