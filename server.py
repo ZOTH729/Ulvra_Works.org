@@ -574,7 +574,7 @@ def request_password_recovery():
             "INSERT INTO password_recovery_requests (user_id, code_hash, created_at, expires_at, status) VALUES (?, ?, ?, ?, 'pending')",
             (user_id, code_hash, now.isoformat(), expires_at),
         )
-    phone = re.sub(r"\\D", "", os.environ.get("ABYSSD_ADMIN_WHATSAPP", ""))
+    phone = re.sub(r"\D", "", os.environ.get("ABYSSD_ADMIN_WHATSAPP", ""))
     message = "Olá, solicito a recuperação da minha conta no Abyssd. Meu código de verificação é: " + code
     whatsapp_url = "https://wa.me/" + phone + "?text=" + __import__("urllib.parse", fromlist=["quote"]).quote(message) if phone else None
     return jsonify({"ok": True, "code": code, "whatsapp_url": whatsapp_url, "expires_in": 3600})
