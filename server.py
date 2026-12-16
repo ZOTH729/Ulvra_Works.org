@@ -277,7 +277,7 @@ def enforce_site_access():
     public_paths = {
         "/login", "/register", "/api/auth/status",
         "/api/auth/register", "/api/auth/login", "/api/auth/logout",
-        "/api/auth/recovery/request", "/api/auth/recovery/complete",
+        "/api/auth/recovery/request", "/api/auth/recovery/status", "/api/auth/recovery/complete",
         "/abyssd/admin", "/api/admin/status", "/api/admin/login",
         "/api/health",
     }
@@ -581,6 +581,34 @@ def request_password_recovery():
     return jsonify({"ok": True, "code": code, "whatsapp_url": whatsapp_url, "expires_in": 3600})
 
 
+@app.post("/api/auth/recovery/status")
+def password_recovery_status():
+    if not valid_user_csrf():
+        return jsonify({"error": "Sessão inválida. Atualize a página."}), 403
+    data = request.get_json(silent=True) or {}
+    name = " ".join(str(data.get("name", "")).split())[:40]
+    code = str(data.get("code", "")).strip()
+    if len(code) != 27:
+        return jsonify({"error": "Código inválido."}), 400
+    code_hash = hmac.new(app.config["SECRET_KEY"].encode(), code.encode(), hashlib.sha256).hexdigest()
+    with user_db() as db:
+        row = db.execute(
+            """SELECT r.status, r.expires_at FROM password_recovery_requests r
+               JOIN access_users u ON u.id = r.user_id
+               WHERE u.display_name = ? COLLATE NOCASE
+               ORDER BY r.id DESC LIMIT 1""",
+            (name,),
+        ).fetchone()
+    if not row or row["expires_at"] <= utc_now():
+        return jsonify({"approved": False, "expired": True})
+    if not hmac.compare_digest(
+        hmac.new(app.config["SECRET_KEY"].encode(), code.encode(), hashlib.sha256).hexdigest(),
+        code_hash,
+    ):
+        return jsonify({"error": "Código não confere."}), 403
+    return jsonify({"approved": row["status"] == "approved", "expired": row["status"] in ("expired", "rejected", "used")})
+
+
 @app.post("/api/auth/recovery/complete")
 def complete_password_recovery():
     if not valid_user_csrf():
@@ -588,39 +616,38 @@ def complete_password_recovery():
     data = request.get_json(silent=True) or {}
     name = " ".join(str(data.get("name", "")).split())[:40]
     code = str(data.get("code", "")).strip()
-    password = data.get("new_password", "")
-    if len(code) != 27 or not isinstance(password, str) or len(password) < 10 or len(password) > 256:
-        return jsonify({"error": "Informe o código completo e uma nova senha de 10 a 256 caracteres."}), 400
+    if len(code) != 27:
+        return jsonify({"error": "Código de recuperação inválido."}), 400
     code_hash = hmac.new(app.config["SECRET_KEY"].encode(), code.encode(), hashlib.sha256).hexdigest()
     with user_db() as db:
-        rows = db.execute(
-            """SELECT r.id AS request_id, r.user_id, r.code_hash, r.status, r.expires_at,
-                      u.password_salt
+        row = db.execute(
+            """SELECT r.id AS request_id, r.user_id, r.code_hash, r.status, r.expires_at
                FROM password_recovery_requests r JOIN access_users u ON u.id = r.user_id
-               WHERE u.display_name = ? COLLATE NOCASE AND r.status = 'approved'
+               WHERE u.display_name = ? COLLATE NOCASE
                ORDER BY r.id DESC LIMIT 1""",
             (name,),
         ).fetchone()
-        if not rows or rows["expires_at"] <= utc_now() or not hmac.compare_digest(rows["code_hash"], code_hash):
+        if not row or row["status"] != "approved" or row["expires_at"] <= utc_now() or not hmac.compare_digest(row["code_hash"], code_hash):
             return jsonify({"error": "Código inválido, expirado ou ainda não aprovado pelo administrador."}), 403
+        generated_password = secrets.token_urlsafe(24)
         salt = secrets.token_bytes(16)
-        password_hash = hash_access_password(password, salt)
-        fingerprint = password_fingerprint(password)
+        password_hash = hash_access_password(generated_password, salt)
+        fingerprint = password_fingerprint(generated_password)
         try:
             db.execute(
                 """UPDATE access_users SET password_hash = ?, password_salt = ?,
                    password_fingerprint = ?, session_version = session_version + 1
                    WHERE id = ?""",
-                (password_hash, salt.hex(), fingerprint, rows["user_id"]),
+                (password_hash, salt.hex(), fingerprint, row["user_id"]),
             )
         except sqlite3.IntegrityError:
-            return jsonify({"error": "Essa senha já está em uso. Escolha outra."}), 409
+            return jsonify({"error": "Não foi possível gerar uma credencial única. Tente novamente."}), 409
         db.execute(
             "UPDATE password_recovery_requests SET status = 'used' WHERE id = ?",
-            (rows["request_id"],),
+            (row["request_id"],),
         )
     session.clear()
-    return jsonify({"ok": True, "message": "Senha redefinida. Agora você já pode entrar."})
+    return jsonify({"ok": True, "message": "Nova senha gerada com sucesso.", "generated_password": generated_password})
 
 
 @app.post("/api/auth/logout")
