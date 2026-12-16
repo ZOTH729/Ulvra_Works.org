@@ -64,6 +64,7 @@ async function pollRecoveryApproval(){
       $("#message").textContent="Solicitação aprovada. Gerando sua nova senha...";
       try{
         const data=await api("/api/auth/recovery/complete",{name:recoveryName,code:recoveryCode});
+        csrf=data.csrf||"";
         $("#recoveryRequestForm").hidden=true;
         $("#recoveryCodeBox").hidden=true;
         $("#recoverySteps").hidden=false;
