@@ -1392,3 +1392,32 @@ body {
   .url-row { grid-template-columns: 1fr; }
   .url-submit { width: 100%; }
 }
+
+
+/* Logo principal na apresentação do Abyssd.io */
+.hero-brand-title {
+  display: flex;
+  align-items: center;
+  min-height: 76px;
+  margin: 13px 0 10px;
+  letter-spacing: 0;
+}
+.hero-brand-title img {
+  display: block;
+  width: min(100%, 310px);
+  max-height: 96px;
+  object-fit: contain;
+  object-position: left center;
+}
+@media (max-width: 760px) {
+  .hero-brand-title {
+    justify-content: center;
+    min-height: 62px;
+    margin: 10px 0 7px;
+  }
+  .hero-brand-title img {
+    width: min(82%, 270px);
+    max-height: 76px;
+    object-position: center;
+  }
+}
