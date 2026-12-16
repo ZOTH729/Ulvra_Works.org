@@ -560,11 +560,18 @@ def request_password_recovery():
             return jsonify({"error": "Não foi possível localizar uma conta única com esse nome. Confira o nome com o administrador."}), 404
         user_id = matches[0]["id"]
         active = db.execute(
-            "SELECT id FROM password_recovery_requests WHERE user_id = ? AND status IN ('pending','approved') AND expires_at > ?",
+            "SELECT id, status FROM password_recovery_requests WHERE user_id = ? AND status IN ('pending','approved') AND expires_at > ? ORDER BY id DESC LIMIT 1",
             (user_id, utc_now()),
         ).fetchone()
-        if active:
-            return jsonify({"error": "Já existe uma solicitação de recuperação ativa para essa conta."}), 409
+        if active and active["status"] == "pending":
+            return jsonify({"error": "Sua solicitação já foi enviada e ainda aguarda a aprovação do administrador. Use o código anterior ou aguarde a análise."}), 409
+        if active and active["status"] == "approved":
+            # Permite reiniciar a recuperação caso a senha gerada anteriormente tenha sido perdida.
+            # O código aprovado anterior deixa de ser válido e exige nova aprovação.
+            db.execute(
+                "UPDATE password_recovery_requests SET status = 'expired' WHERE id = ?",
+                (active["id"],),
+            )
         alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz!@#$%&*+-=?"
         code = "".join(secrets.choice(alphabet) for _ in range(27))
         code_hash = hmac.new(app.config["SECRET_KEY"].encode(), code.encode(), hashlib.sha256).hexdigest()
