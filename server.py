@@ -25,7 +25,7 @@ from pathlib import Path
 import sqlite3
 from urllib.parse import urlsplit
 
-from flask import Flask, jsonify, request, send_file, send_from_directory, session
+from flask import Flask, jsonify, redirect, request, send_file, send_from_directory, session
 from abyssd import download_media, inspect_media, list_creator_videos, list_media_from_url, search_media, search_tiktok_videos
 
 ROOT = Path(__file__).resolve().parent
