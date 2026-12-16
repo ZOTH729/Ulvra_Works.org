@@ -365,7 +365,7 @@ def access_login():
     if not account:
         return jsonify({"error": "Senha não encontrada ou ainda não autorizada."}), 401
     if account["status"] == "pending":
-        return jsonify({"error": "Seu cadastro ainda aguarda aprovação do administrador."}), 403
+        return jsonify({"error": "Seu cadastro ainda aguarda aprovação do administrador.", "code": "pending_approval"}), 403
     if account["status"] != "approved":
         return jsonify({"error": "Este acesso não está autorizado. Entre em contato com o administrador."}), 403
     try:
