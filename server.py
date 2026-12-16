@@ -704,6 +704,22 @@ def admin_review_recovery(request_id):
     if not valid_admin_csrf():
         return jsonify({"error": "Token de segurança inválido."}), 403
     data = request.get_json(silent=True) or {}
+    action = str(data.get("action", "approve")).lower()
+    if action == "reject":
+        with user_db() as db:
+            row = db.execute(
+                "SELECT status, expires_at FROM password_recovery_requests WHERE id = ?",
+                (request_id,),
+            ).fetchone()
+            if not row or row["status"] != "pending" or row["expires_at"] <= utc_now():
+                return jsonify({"error": "Solicitação inexistente ou expirada."}), 404
+            db.execute(
+                "UPDATE password_recovery_requests SET status = 'rejected' WHERE id = ?",
+                (request_id,),
+            )
+        return jsonify({"ok": True, "message": "Solicitação negada. A pessoa já pode gerar um novo código."})
+    if action != "approve":
+        return jsonify({"error": "Ação inválida."}), 400
     code = str(data.get("code", "")).strip()
     if len(code) != 27:
         return jsonify({"error": "Informe o código de 27 caracteres recebido pelo WhatsApp."}), 400
