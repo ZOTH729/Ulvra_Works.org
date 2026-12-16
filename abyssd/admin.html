@@ -6,6 +6,9 @@
   <meta name="theme-color" content="#101112">
   <title>Administração | Abyssd.io</title>
   <link rel="stylesheet" href="/static/css/style.css">
+<style>
+.admin-user-list{display:grid;gap:12px;margin:18px 0}.admin-user-row{padding:14px;border:1px solid #34343d;border-radius:12px;display:grid;gap:10px}.admin-user-meta{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.admin-user-actions{display:flex;gap:8px;flex-wrap:wrap}.admin-user-actions button{font:inherit;cursor:pointer}.admin-user-status{color:#aaa;font-size:12px}
+</style>
 </head>
 <body>
   <main class="admin-page">
@@ -23,6 +26,14 @@
         <button class="admin-button" type="submit">Entrar</button>
       </form>
       <p class="admin-message" id="loginMessage" role="status"></p>
+    </section>
+
+    <section class="admin-panel" id="usersPanel" hidden>
+      <h2>Solicitações de acesso</h2>
+      <p>Revise os cadastros. Somente pessoas aprovadas conseguem entrar no site.</p>
+      <p class="admin-message" id="usersMessage" role="status"></p>
+      <div id="usersList" class="admin-user-list"></div>
+      <button class="admin-button secondary" id="refreshUsers" type="button">Atualizar lista</button>
     </section>
 
     <section class="admin-panel" id="imagePanel" hidden>
@@ -89,11 +100,75 @@
     $("#loginPanel").hidden = authenticated;
     $("#imagePanel").hidden = !authenticated;
     $("#backgroundPanel").hidden = !authenticated;
+    $("#usersPanel").hidden = !authenticated;
     if (authenticated) {
+      refreshUsers();
       refreshPreview();
       refreshBackgroundPreview();
     }
   }
+  async function refreshUsers() {
+    try {
+      const data = await request("/api/admin/users");
+      const list = $("#usersList");
+      list.replaceChildren();
+      if (!data.users.length) {
+        list.textContent = "Nenhum cadastro recebido.";
+        return;
+      }
+      const labels = {pending:"Aguardando aprovação", approved:"Aprovado", rejected:"Rejeitado", blocked:"Bloqueado"};
+      data.users.forEach((user) => {
+        const row = document.createElement("article");
+        row.className = "admin-user-row";
+        const meta = document.createElement("div");
+        meta.className = "admin-user-meta";
+        const name = document.createElement("strong");
+        name.textContent = user.display_name;
+        const status = document.createElement("span");
+        status.className = "admin-user-status";
+        status.textContent = labels[user.status] || user.status;
+        meta.append(name, status);
+        const date = document.createElement("small");
+        date.textContent = "Cadastro: " + new Date(user.created_at).toLocaleString("pt-BR");
+        const actions = document.createElement("div");
+        actions.className = "admin-user-actions";
+        const addAction = (action, label) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "admin-button secondary";
+          button.textContent = label;
+          button.addEventListener("click", async () => {
+            button.disabled = true;
+            try {
+              await request("/api/admin/users/" + user.id + "/" + action, {
+                method: "POST", headers: {"X-CSRF-Token": csrf}
+              });
+              await refreshUsers();
+            } catch (error) {
+              $("#usersMessage").textContent = error.message;
+            } finally {
+              button.disabled = false;
+            }
+          });
+          actions.append(button);
+        };
+        if (user.status === "pending") {
+          addAction("approve", "Aprovar");
+          addAction("reject", "Rejeitar");
+        } else if (user.status === "approved") {
+          addAction("block", "Bloquear");
+        } else if (user.status === "blocked" || user.status === "rejected") {
+          addAction("reactivate", "Reativar");
+        }
+        row.append(meta, date, actions);
+        list.append(row);
+      });
+      $("#usersMessage").textContent = "";
+    } catch (error) {
+      $("#usersMessage").textContent = error.message;
+    }
+  }
+  $("#refreshUsers").addEventListener("click", refreshUsers);
   async function refreshPreview() {
     try {
       const status = await request("/api/admin/image");
