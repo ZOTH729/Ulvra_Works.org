@@ -46,7 +46,7 @@
         <div>
           <span class="section-kicker">COMUNIDADE ABYSSD</span>
           <h2>Usuários permitidos</h2>
-          <p class="section-description">Pessoas com acesso aprovado à plataforma.</p>
+          <p class="section-description">Pessoas com acesso aprovado ou contas bloqueadas.</p>
         </div>
         <span class="result-count" id="permittedUsersCount"></span>
       </div>
@@ -257,7 +257,8 @@
         const name = document.createElement("strong");
         name.textContent = user.name || "Usuário";
         const status = document.createElement("span");
-        status.textContent = "Acesso autorizado";
+        status.textContent = user.status === "blocked" ? "Usuário bloqueado" : "Acesso autorizado";
+        if (user.status === "blocked") card.classList.add("is-blocked");
         card.append(avatar, name, status);
         grid.append(card);
       });
