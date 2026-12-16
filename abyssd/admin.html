@@ -36,6 +36,13 @@
       <button class="admin-button secondary" id="refreshUsers" type="button">Atualizar lista</button>
     </section>
 
+    <section class="admin-panel" id="recoveryPanel" hidden>
+      <h2>Recuperação de contas</h2>
+      <p>Confira o código recebido pelo WhatsApp. Digite o código para validar e aprovar a redefinição de senha.</p>
+      <p class="admin-message" id="recoveryMessage" role="status"></p>
+      <div id="recoveryList" class="admin-user-list"></div>
+      <button class="admin-button secondary" id="refreshRecovery" type="button">Atualizar solicitações</button>
+    </section>
     <section class="admin-panel" id="imagePanel" hidden>
       <h2>Imagem da página inicial</h2>
       <p>Envie uma imagem para o espaço ao lado da pesquisa. O sistema identifica o formato pelo conteúdo do arquivo, não pelo nome ou extensão. A imagem é convertida para WebP e armazenada fora do repositório.</p>
@@ -101,8 +108,10 @@
     $("#imagePanel").hidden = !authenticated;
     $("#backgroundPanel").hidden = !authenticated;
     $("#usersPanel").hidden = !authenticated;
+    $("#recoveryPanel").hidden = !authenticated;
     if (authenticated) {
       refreshUsers();
+      refreshRecovery();
       refreshPreview();
       refreshBackgroundPreview();
     }
@@ -187,6 +196,28 @@
       $("#usersMessage").textContent = error.message;
     }
   }
+  async function refreshRecovery() {
+    try {
+      const data = await request("/api/admin/recovery-requests");
+      const list = $("#recoveryList"); list.replaceChildren();
+      if (!data.requests.length) { list.textContent = "Nenhuma solicitação pendente."; return; }
+      data.requests.forEach(item => {
+        const row = document.createElement("article"); row.className = "admin-user-row";
+        const title = document.createElement("strong"); title.textContent = item.display_name + " · Conta #" + item.user_id;
+        const date = document.createElement("small"); date.textContent = "Solicitado: " + new Date(item.created_at).toLocaleString("pt-BR") + " · Expira: " + new Date(item.expires_at).toLocaleString("pt-BR");
+        const code = document.createElement("input"); code.placeholder = "Cole o código de 27 caracteres recebido"; code.maxLength = 27; code.autocomplete = "off";
+        const approve = document.createElement("button"); approve.type = "button"; approve.className = "admin-button"; approve.textContent = "Conferir e aprovar";
+        approve.addEventListener("click", async () => {
+          approve.disabled = true;
+          try { await request("/api/admin/recovery-requests/" + item.id + "/review", {method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify({code:code.value})}); $("#recoveryMessage").textContent = "Código confirmado. O usuário já pode redefinir a senha."; await refreshRecovery(); }
+          catch(error) { $("#recoveryMessage").textContent = error.message; }
+          finally { approve.disabled = false; }
+        });
+        row.append(title,date,code,approve); list.append(row);
+      });
+    } catch(error) { $("#recoveryMessage").textContent = error.message; }
+  }
+  $("#refreshRecovery").addEventListener("click", refreshRecovery);
   $("#refreshUsers").addEventListener("click", refreshUsers);
   async function refreshPreview() {
     try {
