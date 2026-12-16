@@ -476,6 +476,25 @@ def access_login():
             "SELECT id, password_hash, password_salt, status, session_version FROM access_users WHERE password_fingerprint = ?",
             (fingerprint,),
         ).fetchone()
+        # Compatibilidade caso a chave de sessão tenha sido regenerada:
+        # o hash scrypt continua válido mesmo quando o fingerprint HMAC muda.
+        if not account:
+            candidates = db.execute(
+                "SELECT id, password_hash, password_salt, status, session_version FROM access_users"
+            ).fetchall()
+            for candidate_account in candidates:
+                try:
+                    candidate_salt = bytes.fromhex(candidate_account["password_salt"])
+                    candidate_hash = hash_access_password(password, candidate_salt)
+                    if hmac.compare_digest(candidate_hash, candidate_account["password_hash"]):
+                        account = candidate_account
+                        db.execute(
+                            "UPDATE access_users SET password_fingerprint = ? WHERE id = ?",
+                            (fingerprint, account["id"]),
+                        )
+                        break
+                except (TypeError, ValueError):
+                    continue
     if not account:
         return jsonify({"error": "Senha não encontrada."}), 401
     try:
