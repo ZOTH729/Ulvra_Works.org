@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import io
 import re
 import secrets
 import shutil
@@ -38,6 +39,7 @@ SITE_BACKGROUND = INSTANCE_ROOT / "site-background.webp"
 SITE_BACKGROUND_VIDEO = INSTANCE_ROOT / "site-background-video"
 SITE_BACKGROUND_MUSIC = INSTANCE_ROOT / "site-background-music.mp3"
 USER_DB = INSTANCE_ROOT / "users.sqlite3"
+USER_AVATAR_ROOT = INSTANCE_ROOT / "user-avatars"
 INSTANCE_ROOT.mkdir(parents=True, exist_ok=True)
 if not SESSION_KEY_FILE.exists():
     SESSION_KEY_FILE.write_text(secrets.token_urlsafe(48), encoding="utf-8")
@@ -46,6 +48,7 @@ if not SESSION_KEY_FILE.exists():
     except OSError:
         pass
 TEMP_ROOT.mkdir(parents=True, exist_ok=True)
+USER_AVATAR_ROOT.mkdir(parents=True, exist_ok=True)
 HOST = os.environ.get("ABYSSD_HOST", "127.0.0.1")
 PORT = int(os.environ.get("ABYSSD_PORT", "9393"))
 MAX_ACTIVE_JOBS = max(1, min(int(os.environ.get("ABYSSD_MAX_JOBS", "2")), 4))
@@ -226,9 +229,13 @@ def init_user_db():
                     CHECK(status IN ('pending', 'approved', 'rejected', 'blocked')),
                 session_version INTEGER NOT NULL DEFAULT 1,
                 created_at TEXT NOT NULL,
-                reviewed_at TEXT
+                reviewed_at TEXT,
+                avatar_filename TEXT
             )
         """)
+        columns = {row["name"] for row in db.execute("PRAGMA table_info(access_users)").fetchall()}
+        if "avatar_filename" not in columns:
+            db.execute("ALTER TABLE access_users ADD COLUMN avatar_filename TEXT")
         db.execute("CREATE INDEX IF NOT EXISTS idx_access_users_status ON access_users(status)")
 
 
@@ -352,28 +359,61 @@ def access_status():
 def access_register():
     if not valid_user_csrf():
         return jsonify({"error": "Sessão inválida. Atualize a página e tente novamente."}), 403
-    data = request.get_json(silent=True) or {}
-    data = request.get_json(silent=True) or {}
-    name = data.get("name", "")
+
+    name = request.form.get("name", "")
     if not isinstance(name, str):
         return jsonify({"error": "Informe um nome válido."}), 400
     name = " ".join(name.split())
     if len(name) < 2 or len(name) > 40:
         return jsonify({"error": "O nome deve ter entre 2 e 40 caracteres."}), 400
 
-    # Gera uma credencial aleatória com 192 bits de entropia.
+    avatar_upload = request.files.get("avatar")
+    avatar_data = None
+    if avatar_upload and avatar_upload.filename:
+        try:
+            raw_avatar = avatar_upload.stream.read(5 * 1024 * 1024 + 1)
+            if len(raw_avatar) > 5 * 1024 * 1024:
+                return jsonify({"error": "A foto deve ter no máximo 5 MB."}), 413
+            with Image.open(io.BytesIO(raw_avatar)) as check:
+                check.verify()
+            with Image.open(io.BytesIO(raw_avatar)) as source:
+                image = ImageOps.exif_transpose(source)
+                has_alpha = "A" in image.getbands() or "transparency" in image.info
+                image = image.convert("RGBA" if has_alpha else "RGB")
+                image.thumbnail((512, 512), Image.Resampling.LANCZOS)
+                output = io.BytesIO()
+                image.save(output, format="WEBP", quality=86, method=6)
+                avatar_data = output.getvalue()
+        except (UnidentifiedImageError, OSError, Image.DecompressionBombError, Image.DecompressionBombWarning):
+            return jsonify({"error": "O arquivo selecionado não é uma imagem válida."}), 400
+        except Exception:
+            app.logger.exception("Falha ao processar foto de perfil")
+            return jsonify({"error": "Não foi possível processar essa foto."}), 400
+
     password = secrets.token_urlsafe(24)
     fingerprint = password_fingerprint(password)
     salt = secrets.token_bytes(16)
     password_hash = hash_access_password(password, salt)
+    avatar_filename = None
     try:
         with user_db() as db:
-            db.execute(
+            cursor = db.execute(
                 """INSERT INTO access_users
                    (display_name, password_hash, password_salt, password_fingerprint, status, created_at)
                    VALUES (?, ?, ?, ?, 'pending', ?)""",
                 (name, password_hash, salt.hex(), fingerprint, utc_now()),
             )
+            user_id = cursor.lastrowid
+            if avatar_data:
+                avatar_filename = f"{user_id}.webp"
+                avatar_path = USER_AVATAR_ROOT / avatar_filename
+                temp_path = USER_AVATAR_ROOT / f".{user_id}-{secrets.token_hex(6)}.uploading"
+                temp_path.write_bytes(avatar_data)
+                os.replace(temp_path, avatar_path)
+                db.execute(
+                    "UPDATE access_users SET avatar_filename = ? WHERE id = ?",
+                    (avatar_filename, user_id),
+                )
     except sqlite3.IntegrityError:
         return jsonify({"error": "Essa senha já está cadastrada. Tente novamente."}), 409
     return jsonify({
@@ -381,6 +421,42 @@ def access_register():
         "message": "Cadastro enviado. Guarde a senha abaixo. O acesso será liberado após a aprovação do administrador.",
         "generated_password": password,
     }), 201
+
+
+@app.get("/api/public/users")
+def public_users():
+    with user_db() as db:
+        rows = db.execute(
+            """SELECT id, display_name, avatar_filename
+               FROM access_users
+               WHERE status = 'approved'
+               ORDER BY id DESC"""
+        ).fetchall()
+    return jsonify({
+        "users": [
+            {
+                "id": row["id"],
+                "name": row["display_name"],
+                "avatar": f"/api/users/{row['id']}/avatar" if row["avatar_filename"] else None,
+            }
+            for row in rows
+        ]
+    })
+
+
+@app.get("/api/users/<int:user_id>/avatar")
+def public_user_avatar(user_id):
+    with user_db() as db:
+        row = db.execute(
+            "SELECT avatar_filename FROM access_users WHERE id = ? AND status = 'approved'",
+            (user_id,),
+        ).fetchone()
+    if not row or not row["avatar_filename"]:
+        return "", 404
+    avatar_path = USER_AVATAR_ROOT / row["avatar_filename"]
+    if not avatar_path.is_file():
+        return "", 404
+    return send_file(avatar_path, mimetype="image/webp", conditional=True)
 
 
 @app.post("/api/auth/login")
@@ -464,9 +540,14 @@ def admin_review_user(user_id, action):
         return jsonify({"error": "Token de segurança inválido."}), 403
     if action == "delete":
         with user_db() as db:
-            cursor = db.execute("DELETE FROM access_users WHERE id = ?", (user_id,))
-            if cursor.rowcount == 0:
+            row = db.execute(
+                "SELECT avatar_filename FROM access_users WHERE id = ?", (user_id,)
+            ).fetchone()
+            if not row:
                 return jsonify({"error": "Cadastro não encontrado."}), 404
+            db.execute("DELETE FROM access_users WHERE id = ?", (user_id,))
+        if row["avatar_filename"]:
+            (USER_AVATAR_ROOT / row["avatar_filename"]).unlink(missing_ok=True)
         return jsonify({"ok": True, "message": "Usuário removido permanentemente do sistema."})
 
     transitions = {
