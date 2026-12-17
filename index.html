@@ -1,43 +1,313 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Portal de projetos da Ulvra Works.">
-    <meta name="theme-color" content="#ffffff">
-    <title>Ulvra Works</title>
-    <link rel="stylesheet" href="/assets/css/style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101114">
+  <meta name="description" content="Ulvra — uma rede para compartilhar ideias, descobertas e conhecimento.">
+  <title>Ulvra — Conhecimento em movimento</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/style.css">
 </head>
 <body>
-    <header class="site-header">
-        <a class="brand" href="/">Ulvra Works</a>
-        <span class="header-label">Projetos</span>
+  <svg class="svg-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="7.3"/><path d="m16.2 16.2 4.3 4.3"/></symbol>
+    <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.8 8.2-2.1 5.5-5.5 2.1 2.1-5.5z"/></symbol>
+    <symbol id="i-message" viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.2-3A7.5 7.5 0 1 1 20 11.5Z"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M20.8 8.8c0 5-8.8 10.2-8.8 10.2S3.2 13.8 3.2 8.8A4.7 4.7 0 0 1 12 6.3a4.7 4.7 0 0 1 8.8 2.5Z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 4.8A1.8 1.8 0 0 1 7.8 3h8.4A1.8 1.8 0 0 1 18 4.8V21l-6-4-6 4z"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.1.9-1.5 2.6-1.4-.6a8 8 0 0 1-1.6.9l-.2 1.5h-3l-.2-1.5a8 8 0 0 1-1.6-.9l-1.4.6-1.5-2.6 1.1-.9a7 7 0 0 1 0-1.8l-1.1-.9 1.5-2.6 1.4.6a8 8 0 0 1 1.6-.9l.2-1.5h3l.2 1.5a8 8 0 0 1 1.6.9l1.4-.6 1.5 2.6-1.1.9a7 7 0 0 1-.1 1.7Z" transform="translate(-1 -1) scale(1.08)"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="m21 3-7.2 18-3.9-7.9L2 9.2z"/><path d="M21 3 9.9 13.1"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10z"/><path d="M13 3v7h7M8 14h8M8 17h8"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m18 6-12 12M6 6l12 12"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+  </svg>
+
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="wordmark" href="/" aria-label="Ulvra início">ulvra<span>.</span></a>
+      <label class="search-box">
+        <svg class="icon"><use href="#i-search"/></svg>
+        <input type="search" placeholder="Pesquisar pessoas, assuntos e comunidades" aria-label="Pesquisar">
+        <kbd>/</kbd>
+      </label>
+      <div class="top-actions">
+        <button class="icon-button" type="button" aria-label="Notificações"><svg class="icon"><use href="#i-bell"/></svg><i class="notification-dot"></i></button>
+        <button class="profile-button" type="button" aria-label="Meu perfil"><span class="avatar avatar-self">Z</span></button>
+      </div>
     </header>
 
-    <main class="container">
-        <section class="intro" aria-labelledby="page-title">
-            <h1 id="page-title">Nossos projetos</h1>
-            <p>Escolha um projeto para continuar.</p>
+    <div class="layout">
+      <aside class="sidebar" aria-label="Navegação principal">
+        <nav class="nav-list">
+          <a class="nav-item active" href="#inicio"><svg class="icon"><use href="#i-home"/></svg><span>Início</span></a>
+          <a class="nav-item" href="#explorar"><svg class="icon"><use href="#i-compass"/></svg><span>Explorar</span></a>
+          <a class="nav-item" href="#mensagens"><svg class="icon"><use href="#i-message"/></svg><span>Mensagens</span></a>
+          <a class="nav-item" href="#notificacoes"><svg class="icon"><use href="#i-heart"/></svg><span>Notificações</span></a>
+          <button class="nav-item nav-create" type="button" id="openComposer"><svg class="icon"><use href="#i-plus"/></svg><span>Criar publicação</span></button>
+          <a class="nav-item" href="#salvos"><svg class="icon"><use href="#i-bookmark"/></svg><span>Salvos</span></a>
+          <a class="nav-item" href="#perfil"><svg class="icon"><use href="#i-user"/></svg><span>Perfil</span></a>
+        </nav>
+
+        <div class="sidebar-divider"></div>
+        <section class="sidebar-section">
+          <div class="sidebar-heading"><span>Comunidades</span><button type="button" class="subtle-icon" aria-label="Adicionar comunidade"><svg class="icon"><use href="#i-plus"/></svg></button></div>
+          <a class="community-link" href="#tecnologia"><span class="community-avatar community-blue">⌘</span><span>Tecnologia</span></a>
+          <a class="community-link" href="#ciencia"><span class="community-avatar community-olive">◉</span><span>Ciência</span></a>
+          <a class="community-link" href="#design"><span class="community-avatar community-rose">▧</span><span>Design</span></a>
+          <a class="community-link" href="#programacao"><span class="community-avatar community-slate">{ }</span><span>Programação</span></a>
+          <a class="see-all" href="#comunidades">Ver comunidades <svg class="icon"><use href="#i-chevron"/></svg></a>
         </section>
 
-        <section class="project-list" aria-label="Projetos disponíveis">
-            <article class="project-card">
-                <div>
-                    <span class="project-index">02</span>
-                    <h2>Abyssd.io</h2>
-                    <p>Plataforma de áudio.</p>
-                </div>
-                <a class="project-link" href="/abyssd/">
-                    <span>Acessar projeto</span>
-                    <span aria-hidden="true">→</span>
-                </a>
-            </article>
-
+        <div class="sidebar-divider"></div>
+        <section class="sidebar-section apps-section">
+          <div class="sidebar-heading"><span>Aplicativos</span><span class="section-count">01</span></div>
+          <a class="app-link" href="/abyssd/" aria-label="Abrir Abyssd.io">
+            <img src="/assets/logo/Logo_Abyssd.io.png" alt="" class="app-logo">
+            <span class="app-link-copy"><strong>Abyssd.io</strong><small>Mídia e downloads</small></span>
+            <svg class="icon app-arrow"><use href="#i-chevron"/></svg>
+          </a>
+          <button class="add-app" type="button"><svg class="icon"><use href="#i-plus"/></svg> Adicionar aplicativo</button>
         </section>
-    </main>
 
-    <footer class="site-footer">
-        <p>Ulvra Works <span aria-hidden="true">·</span> 2026</p>
-    </footer>
+        <div class="sidebar-bottom">
+          <a class="nav-item nav-settings" href="#configuracoes"><svg class="icon"><use href="#i-settings"/></svg><span>Configurações</span></a>
+          <span class="sidebar-version">ULVRA NETWORK · 2026</span>
+        </div>
+      </aside>
+
+      <main class="feed-column" id="inicio">
+        <div class="mobile-heading"><span>ulvra<span class="wordmark-dot">.</span></span><button class="icon-button" type="button" aria-label="Notificações"><svg class="icon"><use href="#i-bell"/></svg></button></div>
+
+        <section class="stories-section" aria-label="Stories">
+          <div class="section-topline"><h1>Stories</h1><button class="text-link" type="button">Ver todos</button></div>
+          <div class="stories-list">
+            <button class="story story-own" type="button" id="storyCreate"><span class="story-ring"><span class="story-avatar own-avatar"><svg class="icon"><use href="#i-plus"/></svg></span></span><span class="story-name">Seu story</span></button>
+            <button class="story" type="button"><span class="story-ring"><span class="story-avatar story-tech">⌘</span></span><span class="story-name">tech.br</span></button>
+            <button class="story" type="button"><span class="story-ring"><span class="story-avatar story-design">D</span></span><span class="story-name">design.lab</span></button>
+            <button class="story" type="button"><span class="story-ring"><span class="story-avatar story-science">S</span></span><span class="story-name">ciencia+</span></button>
+            <button class="story" type="button"><span class="story-ring"><span class="story-avatar story-code">{ }</span></span><span class="story-name">dev.diario</span></button>
+            <button class="story" type="button"><span class="story-ring"><span class="story-avatar story-ideas">i</span></span><span class="story-name">ideias.co</span></button>
+          </div>
+        </section>
+
+        <section class="composer-card" aria-label="Criar publicação">
+          <div class="composer-top">
+            <span class="avatar avatar-self">Z</span>
+            <button type="button" class="composer-prompt" id="composerPrompt">Compartilhe uma ideia, descoberta ou referência...</button>
+          </div>
+          <div class="composer-bottom">
+            <div class="composer-tools">
+              <button type="button" class="composer-tool" id="attachImage"><svg class="icon"><use href="#i-image"/></svg><span>Imagem / GIF</span></button>
+              <button type="button" class="composer-tool" id="attachFile"><svg class="icon"><use href="#i-file"/></svg><span>Arquivo</span></button>
+            </div>
+            <button type="button" class="publish-button" id="publishOpen">Criar publicação</button>
+          </div>
+        </section>
+
+        <div class="feed-toolbar">
+          <h2>Para você</h2>
+          <button type="button" class="feed-filter">Mais recentes <span>⌄</span></button>
+        </div>
+
+        <div class="feed" id="feed">
+          <article class="post">
+            <header class="post-header">
+              <span class="avatar avatar-tech">T</span>
+              <div class="post-author"><strong>tech.br</strong><span>Tecnologia · há 18 min</span></div>
+              <button class="subtle-icon post-more" type="button" aria-label="Mais opções"><svg class="icon"><use href="#i-more"/></svg></button>
+            </header>
+            <div class="post-copy">
+              <p class="post-title">Como funciona a arquitetura de sistemas?</p>
+              <p>Uma visão geral das camadas que compõem uma aplicação e de como elas se comunicam. Um bom ponto de partida para entender a estrutura por trás de um software.</p>
+            </div>
+            <img class="post-media" src="https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1100&q=85" alt="Placa eletrônica e componentes de tecnologia" loading="lazy">
+            <div class="post-actions">
+              <div class="post-action-group"><button class="post-action like-button" type="button" aria-label="Curtir"><svg class="icon"><use href="#i-heart"/></svg></button><button class="post-action" type="button" aria-label="Comentar"><svg class="icon"><use href="#i-message"/></svg></button><button class="post-action" type="button" aria-label="Compartilhar"><svg class="icon"><use href="#i-send"/></svg></button></div>
+              <button class="post-action save-button" type="button" aria-label="Salvar publicação"><svg class="icon"><use href="#i-bookmark"/></svg></button>
+            </div>
+            <div class="post-meta"><strong class="like-count">1.284 curtidas</strong><p><strong>tech.br</strong> Conhecimento compartilhado, construído em conjunto.</p><button type="button" class="comments-link">Ver os 38 comentários</button></div>
+          </article>
+
+          <article class="post">
+            <header class="post-header">
+              <span class="avatar avatar-design">D</span>
+              <div class="post-author"><strong>design.lab</strong><span>Design · há 42 min</span></div>
+              <button class="subtle-icon post-more" type="button" aria-label="Mais opções"><svg class="icon"><use href="#i-more"/></svg></button>
+            </header>
+            <div class="post-copy">
+              <p class="post-title">Referências de composição visual</p>
+              <p>Uma coleção de estudos sobre hierarquia, contraste, alinhamento e ritmo visual. Quais princípios você costuma observar primeiro?</p>
+            </div>
+            <img class="post-media" src="https://images.unsplash.com/photo-1503602642458-232111445657?auto=format&fit=crop&w=1100&q=85" alt="Estudo de composição e objetos de design" loading="lazy">
+            <div class="post-actions">
+              <div class="post-action-group"><button class="post-action like-button" type="button" aria-label="Curtir"><svg class="icon"><use href="#i-heart"/></svg></button><button class="post-action" type="button" aria-label="Comentar"><svg class="icon"><use href="#i-message"/></svg></button><button class="post-action" type="button" aria-label="Compartilhar"><svg class="icon"><use href="#i-send"/></svg></button></div>
+              <button class="post-action save-button" type="button" aria-label="Salvar publicação"><svg class="icon"><use href="#i-bookmark"/></svg></button>
+            </div>
+            <div class="post-meta"><strong class="like-count">846 curtidas</strong><p><strong>design.lab</strong> Referências para estudar linguagem visual.</p><button type="button" class="comments-link">Ver os 12 comentários</button></div>
+          </article>
+
+          <article class="post">
+            <header class="post-header">
+              <span class="avatar avatar-code">{ }</span>
+              <div class="post-author"><strong>dev.diario</strong><span>Programação · há 1 h</span></div>
+              <button class="subtle-icon post-more" type="button" aria-label="Mais opções"><svg class="icon"><use href="#i-more"/></svg></button>
+            </header>
+            <div class="post-copy">
+              <p class="post-title">Anotações sobre estruturas de dados</p>
+              <p>Organizar informação muda a forma como resolvemos problemas. Deixei um material de referência para quem está estudando o assunto.</p>
+            </div>
+            <div class="document-attachment"><span class="document-icon"><svg class="icon"><use href="#i-file"/></svg></span><span><strong>estruturas-de-dados.pdf</strong><small>PDF · 2,4 MB</small></span><svg class="icon attachment-arrow"><use href="#i-chevron"/></svg></div>
+            <div class="post-actions">
+              <div class="post-action-group"><button class="post-action like-button" type="button" aria-label="Curtir"><svg class="icon"><use href="#i-heart"/></svg></button><button class="post-action" type="button" aria-label="Comentar"><svg class="icon"><use href="#i-message"/></svg></button><button class="post-action" type="button" aria-label="Compartilhar"><svg class="icon"><use href="#i-send"/></svg></button></div>
+              <button class="post-action save-button" type="button" aria-label="Salvar publicação"><svg class="icon"><use href="#i-bookmark"/></svg></button>
+            </div>
+            <div class="post-meta"><strong class="like-count">392 curtidas</strong><p><strong>dev.diario</strong> Material aberto para estudo.</p><button type="button" class="comments-link">Ver os 7 comentários</button></div>
+          </article>
+        </div>
+      </main>
+
+      <aside class="right-column">
+        <section class="profile-summary">
+          <span class="avatar avatar-self avatar-large">Z</span>
+          <div><strong>Zoth</strong><span>@zoth</span></div>
+          <button type="button" class="text-link">Trocar</button>
+        </section>
+        <section class="suggestions">
+          <div class="right-heading"><strong>Sugestões para você</strong><button type="button" class="text-link">Ver tudo</button></div>
+          <div class="suggestion"><span class="avatar avatar-science">S</span><div class="suggestion-copy"><strong>ciencia+</strong><span>Comunidade · Ciência</span></div><button type="button" class="follow-button">Seguir</button></div>
+          <div class="suggestion"><span class="avatar avatar-code">{ }</span><div class="suggestion-copy"><strong>open.source</strong><span>Comunidade · Tecnologia</span></div><button type="button" class="follow-button">Seguir</button></div>
+          <div class="suggestion"><span class="avatar avatar-design">D</span><div class="suggestion-copy"><strong>design.lab</strong><span>Comunidade · Design</span></div><button type="button" class="follow-button">Seguir</button></div>
+        </section>
+        <section class="topics-card">
+          <div class="right-heading"><strong>Assuntos em destaque</strong><svg class="icon muted-icon"><use href="#i-globe"/></svg></div>
+          <a href="#arquitetura"><span># arquitetura</span><small>128 publicações</small></a>
+          <a href="#inteligencia-artificial"><span># inteligência artificial</span><small>96 publicações</small></a>
+          <a href="#design"><span># design de interfaces</span><small>74 publicações</small></a>
+        </section>
+        <footer class="right-footer">Sobre · Diretrizes · Privacidade · Termos<br>© 2026 ULVRA</footer>
+      </aside>
+    </div>
+  </div>
+
+  <nav class="mobile-nav" aria-label="Navegação móvel">
+    <a class="mobile-nav-active" href="#inicio" aria-label="Início"><svg class="icon"><use href="#i-home"/></svg></a>
+    <a href="#explorar" aria-label="Explorar"><svg class="icon"><use href="#i-compass"/></svg></a>
+    <button type="button" id="mobileCreate" aria-label="Criar publicação"><svg class="icon"><use href="#i-plus"/></svg></button>
+    <a href="#salvos" aria-label="Salvos"><svg class="icon"><use href="#i-bookmark"/></svg></a>
+    <a href="#perfil" aria-label="Perfil"><svg class="icon"><use href="#i-user"/></svg></a>
+  </nav>
+
+  <dialog class="composer-dialog" id="composerDialog">
+    <form method="dialog" class="dialog-top"><div><strong>Nova publicação</strong><span>Compartilhe conhecimento com a comunidade.</span></div><button class="subtle-icon" value="cancel" aria-label="Fechar"><svg class="icon"><use href="#i-close"/></svg></button></form>
+    <div class="dialog-body">
+      <textarea id="postText" placeholder="O que você gostaria de compartilhar?" rows="5"></textarea>
+      <div class="selected-file" id="selectedFile" hidden></div>
+      <div class="dialog-attachments"><button type="button" class="composer-tool" id="dialogImage"><svg class="icon"><use href="#i-image"/></svg> Imagem ou GIF</button><button type="button" class="composer-tool" id="dialogFile"><svg class="icon"><use href="#i-file"/></svg> Documento</button><span>Vídeos não estão disponíveis.</span></div>
+      <div class="dialog-bottom"><span>Ao publicar, o conteúdo ficará visível no feed de demonstração.</span><button type="button" class="publish-button" id="publishPost">Publicar</button></div>
+    </div>
+  </dialog>
+  <input type="file" id="imageInput" accept="image/*,.gif" hidden>
+  <input type="file" id="fileInput" accept=".pdf,.txt,.md,.doc,.docx,.odt,.ppt,.pptx,.xls,.xlsx,.zip" hidden>
+
+  <script>
+    const dialog = document.getElementById('composerDialog');
+    const openComposer = () => dialog.showModal();
+    ['openComposer','composerPrompt','publishOpen','mobileCreate'].forEach(id => document.getElementById(id)?.addEventListener('click', openComposer));
+    document.getElementById('storyCreate')?.addEventListener('click', openComposer);
+
+    const imageInput = document.getElementById('imageInput');
+    const fileInput = document.getElementById('fileInput');
+    const selectedFile = document.getElementById('selectedFile');
+    let attachment = null;
+    const chooseImage = () => imageInput.click();
+    const chooseFile = () => fileInput.click();
+    ['attachImage','dialogImage'].forEach(id => document.getElementById(id)?.addEventListener('click', chooseImage));
+    ['attachFile','dialogFile'].forEach(id => document.getElementById(id)?.addEventListener('click', chooseFile));
+
+    function showAttachment(file, isImage) {
+      if (!file) return;
+      if (file.type.startsWith('video/')) {
+        alert('Vídeos ainda não são aceitos na Ulvra.');
+        return;
+      }
+      attachment = { file, isImage };
+      selectedFile.hidden = false;
+      selectedFile.textContent = (isImage ? 'Imagem / GIF: ' : 'Arquivo: ') + file.name;
+    }
+    imageInput.addEventListener('change', () => showAttachment(imageInput.files[0], true));
+    fileInput.addEventListener('change', () => showAttachment(fileInput.files[0], false));
+
+    document.getElementById('publishPost').addEventListener('click', () => {
+      const text = document.getElementById('postText').value.trim();
+      if (!text && !attachment) {
+        document.getElementById('postText').focus();
+        return;
+      }
+      const post = document.createElement('article');
+      post.className = 'post new-post';
+      const header = document.createElement('header');
+      header.className = 'post-header';
+      header.innerHTML = '<span class="avatar avatar-self">Z</span><div class="post-author"><strong>Zoth</strong><span>Agora · Publicação local</span></div>';
+      post.append(header);
+      if (text) {
+        const copy = document.createElement('div');
+        copy.className = 'post-copy';
+        const paragraph = document.createElement('p');
+        paragraph.textContent = text;
+        copy.append(paragraph);
+        post.append(copy);
+      }
+      if (attachment?.isImage) {
+        const image = document.createElement('img');
+        image.className = 'post-media';
+        image.alt = attachment.file.name;
+        image.src = URL.createObjectURL(attachment.file);
+        post.append(image);
+      } else if (attachment) {
+        const fileCard = document.createElement('div');
+        fileCard.className = 'document-attachment';
+        fileCard.textContent = 'Arquivo anexado: ' + attachment.file.name;
+        post.append(fileCard);
+      }
+      const meta = document.createElement('div');
+      meta.className = 'post-meta';
+      meta.innerHTML = '<strong>0 curtidas</strong><p>Esta publicação está apenas nesta sessão de demonstração.</p>';
+      post.append(meta);
+      document.getElementById('feed').prepend(post);
+      dialog.close();
+      document.getElementById('postText').value = '';
+      selectedFile.hidden = true;
+      selectedFile.textContent = '';
+      imageInput.value = '';
+      fileInput.value = '';
+      attachment = null;
+    });
+
+    document.querySelectorAll('.like-button').forEach(button => button.addEventListener('click', () => {
+      button.classList.toggle('is-liked');
+    }));
+    document.querySelectorAll('.save-button').forEach(button => button.addEventListener('click', () => {
+      button.classList.toggle('is-saved');
+    }));
+    document.querySelectorAll('.follow-button').forEach(button => button.addEventListener('click', () => {
+      const following = button.classList.toggle('is-following');
+      button.textContent = following ? 'Seguindo' : 'Seguir';
+    }));
+    document.querySelectorAll('.nav-item[href^="#"]').forEach(link => link.addEventListener('click', () => {
+      document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
+      link.classList.add('active');
+    }));
+  </script>
 </body>
 </html>
