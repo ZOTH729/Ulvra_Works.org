@@ -830,6 +830,16 @@ def index():
     return send_from_directory(ROOT, "index.html")
 
 
+@app.get("/register")
+def register_page():
+    return send_from_directory(ROOT, "register.html")
+
+
+@app.get("/login")
+def login_page():
+    return send_from_directory(ROOT, "login.html")
+
+
 @app.get("/assets/<path:filename>")
 def portal_assets(filename):
     return send_from_directory(ROOT / "assets", filename)
