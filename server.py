@@ -840,6 +840,11 @@ def login_page():
     return send_from_directory(ROOT, "login.html")
 
 
+@app.get("/register/profile")
+def profile_setup_page():
+    return send_from_directory(ROOT, "profile-setup.html")
+
+
 @app.get("/assets/<path:filename>")
 def portal_assets(filename):
     return send_from_directory(ROOT / "assets", filename)
