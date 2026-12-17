@@ -281,46 +281,16 @@ def valid_user_csrf():
 
 @app.before_request
 def enforce_site_access():
-    path = request.path
-    public_paths = {
-        "/login", "/register", "/api/auth/status",
-        "/api/auth/register", "/api/auth/login", "/api/auth/logout",
-        "/api/auth/recovery/request", "/api/auth/recovery/status", "/api/auth/recovery/complete",
-        "/abyssd/admin", "/api/admin/status", "/api/admin/login",
-        "/api/health",
-    }
-    if path in public_paths or path.startswith(("/static/", "/assets/")):
-        return None
-    if path.startswith("/api/admin/"):
-        return None
-
-    if session.get("abyssd_admin"):
-        return None
-
-    user_id = session.get("access_user_id")
-    session_version = session.get("access_session_version")
-    if user_id is not None and session_version is not None:
-        with user_db() as db:
-            account = db.execute(
-                "SELECT status, session_version FROM access_users WHERE id = ?",
-                (user_id,),
-            ).fetchone()
-        if account and account["status"] == "approved" and account["session_version"] == session_version:
-            session.permanent = True
-            return None
-        session.pop("access_user_id", None)
-        session.pop("access_session_version", None)
-        session.pop("access_csrf", None)
-
-    if path.startswith("/api/"):
-        return jsonify({"error": "Acesso restrito. Entre com uma conta aprovada.", "login_required": True}), 401
-    return redirect("/login")
+    # O Abyssd é público. As rotas administrativas aplicam
+    # sua própria proteção com @admin_required.
+    return None
 
 
 @app.get("/login")
 @app.get("/register")
 def access_page():
-    return send_from_directory(ROOT / "abyssd", "access.html")
+    return redirect("/abyssd/")
+
 
 
 @app.get("/api/auth/status")
