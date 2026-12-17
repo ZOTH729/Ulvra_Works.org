@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101114">
+  <meta name="description" content="Crie sua identidade na Ulvra.">
+  <title>Criar conta · Ulvra</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/auth.css">
+</head>
+<body>
+  <main class="auth-page">
+    <a class="auth-brand" href="/" aria-label="Ulvra início">ulvra<span>.</span></a>
+    <div class="auth-wrap">
+      <div class="auth-heading"><span class="auth-eyebrow">ULVRA ID · ETAPA 01</span><h1>Crie sua conta</h1><p>Uma identidade para acessar a rede social e os serviços da Ulvra.</p></div>
+      <div class="auth-step" aria-label="Etapa 1 de 2"><i class="active"></i><i></i></div>
+      <section class="auth-card">
+        <form class="auth-form" id="registerForm">
+          <div class="auth-field"><label for="profileName">Nome</label><input class="auth-input" id="profileName" name="name" autocomplete="name" placeholder="Como você quer ser chamado?" required maxlength="80"></div>
+          <div class="auth-field"><label for="username">Nome de usuário</label><input class="auth-input" id="username" name="username" autocomplete="username" placeholder="seuusuario" minlength="3" maxlength="24" pattern="[a-zA-Z0-9._]+" required><span class="auth-help">Use letras minúsculas, números, ponto ou sublinhado.</span><span class="auth-status" id="usernameStatus">Seu endereço Ulvra será formado automaticamente.</span></div>
+          <div class="auth-field"><span class="auth-label">Seu e-mail Ulvra</span><div class="auth-inline"><span class="auth-input" id="emailLocal">seuusuario</span><span class="auth-suffix">@ulvra.org</span></div><span class="auth-help">O endereço acompanha o nome de usuário. Não precisa digitá-lo novamente.</span></div>
+          <div class="auth-field"><label for="generatedPassword">Senha gerada pelo sistema</label><div class="auth-password"><input class="auth-input" id="generatedPassword" type="text" readonly aria-label="Senha gerada"><button class="auth-small-button" type="button" id="regeneratePassword">Gerar outra</button><button class="auth-small-button" type="button" id="copyPassword">Copiar</button></div><div class="auth-note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 19 6v5c0 4.7-2.8 8-7 10-4.2-2-7-5.3-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg><span>Copie e guarde sua senha em um local seguro. Ela será armazenada no sistema apenas como hash.</span></div></div>
+          <div class="auth-alert" id="formAlert" role="status"></div>
+          <button class="auth-primary" type="submit">Continuar <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        </form>
+        <p class="auth-footer">Já possui uma conta? <a href="/login">Entrar</a></p>
+      </section>
+      <p class="auth-legal">Ao continuar, você declara que leu os termos de uso e a política de privacidade da Ulvra.</p>
+    </div>
+    <footer class="auth-bottom">ULVRA · YOUR SPACE. YOUR IDENTITY.</footer>
+  </main>
+  <script src="/assets/js/register.js" defer></script>
+</body>
+</html>
