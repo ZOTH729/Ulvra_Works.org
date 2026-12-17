@@ -40,6 +40,7 @@ SITE_BACKGROUND_VIDEO = INSTANCE_ROOT / "site-background-video"
 SITE_BACKGROUND_MUSIC = INSTANCE_ROOT / "site-background-music.mp3"
 USER_DB = INSTANCE_ROOT / "users.sqlite3"
 USER_AVATAR_ROOT = INSTANCE_ROOT / "user-avatars"
+ULVRA_UPLOAD_ROOT = INSTANCE_ROOT / "ulvra-uploads"
 INSTANCE_ROOT.mkdir(parents=True, exist_ok=True)
 if not SESSION_KEY_FILE.exists():
     SESSION_KEY_FILE.write_text(secrets.token_urlsafe(48), encoding="utf-8")
@@ -49,6 +50,7 @@ if not SESSION_KEY_FILE.exists():
         pass
 TEMP_ROOT.mkdir(parents=True, exist_ok=True)
 USER_AVATAR_ROOT.mkdir(parents=True, exist_ok=True)
+ULVRA_UPLOAD_ROOT.mkdir(parents=True, exist_ok=True)
 HOST = os.environ.get("ABYSSD_HOST", "127.0.0.1")
 PORT = int(os.environ.get("ABYSSD_PORT", "9393"))
 MAX_ACTIVE_JOBS = max(1, min(int(os.environ.get("ABYSSD_MAX_JOBS", "2")), 4))
@@ -249,6 +251,20 @@ def init_user_db():
             )
         """)
         db.execute("CREATE INDEX IF NOT EXISTS idx_recovery_status ON password_recovery_requests(status, created_at)")
+        db.execute("""CREATE TABLE IF NOT EXISTS ulvra_accounts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+            email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+            display_name TEXT NOT NULL,
+            password_hash TEXT NOT NULL,
+            password_salt TEXT NOT NULL,
+            bio TEXT NOT NULL DEFAULT '',
+            avatar_filename TEXT,
+            banner_filename TEXT,
+            session_version INTEGER NOT NULL DEFAULT 1,
+            created_at TEXT NOT NULL
+        )""")
+        db.execute("CREATE INDEX IF NOT EXISTS idx_ulvra_accounts_created ON ulvra_accounts(created_at)")
 
 
 init_user_db()
@@ -278,6 +294,209 @@ def valid_user_csrf():
     expected = session.get("access_csrf", "")
     return bool(supplied and expected and hmac.compare_digest(supplied, expected))
 
+def ulvra_csrf_valid():
+    supplied = request.headers.get("X-CSRF-Token", "")
+    expected = session.get("ulvra_csrf", "")
+    return bool(supplied and expected and hmac.compare_digest(supplied, expected))
+
+
+def ulvra_account_for_session():
+    user_id = session.get("ulvra_user_id")
+    if not user_id:
+        return None
+    with user_db() as db:
+        row = db.execute(
+            """SELECT id, username, email, display_name, bio, avatar_filename,
+                      banner_filename, session_version, created_at
+               FROM ulvra_accounts WHERE id = ?""", (user_id,)
+        ).fetchone()
+    if not row or row["session_version"] != session.get("ulvra_session_version"):
+        session.pop("ulvra_user_id", None)
+        session.pop("ulvra_session_version", None)
+        return None
+    return row
+
+
+def ulvra_public_account(row):
+    if not row:
+        return None
+    return {
+        "id": row["id"], "username": row["username"], "email": row["email"],
+        "display_name": row["display_name"], "bio": row["bio"] or "",
+        "avatar": f"/api/ulvra/media/{row['id']}/avatar" if row["avatar_filename"] else None,
+        "banner": f"/api/ulvra/media/{row['id']}/banner" if row["banner_filename"] else None,
+        "created_at": row["created_at"],
+    }
+
+
+def save_ulvra_image(upload, user_id, kind):
+    if not upload or not upload.filename:
+        return None
+    raw = upload.stream.read(5 * 1024 * 1024 + 1)
+    if not raw:
+        raise ValueError("O arquivo selecionado está vazio.")
+    if len(raw) > 5 * 1024 * 1024:
+        raise ValueError("Cada imagem deve ter no máximo 5 MB.")
+    try:
+        with Image.open(io.BytesIO(raw)) as check:
+            check.verify()
+        with Image.open(io.BytesIO(raw)) as source:
+            image = ImageOps.exif_transpose(source).convert("RGB")
+            size = (512, 512) if kind == "avatar" else (1600, 600)
+            image = ImageOps.fit(image, size, method=Image.Resampling.LANCZOS)
+            filename = f"{user_id}-{kind}.webp"
+            temporary = ULVRA_UPLOAD_ROOT / f".{user_id}-{kind}-{secrets.token_hex(6)}.tmp"
+            image.save(temporary, format="WEBP", quality=86, method=6)
+            os.replace(temporary, ULVRA_UPLOAD_ROOT / filename)
+            return filename
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError, Image.DecompressionBombWarning):
+        raise ValueError("O arquivo selecionado não é uma imagem válida.")
+
+
+@app.get("/api/ulvra/auth/status")
+def ulvra_auth_status():
+    if not session.get("ulvra_csrf"):
+        session["ulvra_csrf"] = secrets.token_urlsafe(32)
+    account = ulvra_account_for_session()
+    return jsonify({"authenticated": bool(account), "csrf": session["ulvra_csrf"], "user": ulvra_public_account(account)})
+
+
+@app.post("/api/ulvra/auth/register")
+def ulvra_register():
+    if not ulvra_csrf_valid():
+        return jsonify({"error": "Sessão inválida. Atualize a página e tente novamente."}), 403
+    data = request.get_json(silent=True) or {}
+    name = " ".join(str(data.get("name", "")).split())
+    username = str(data.get("username", "")).strip().lower()
+    if len(name) < 2 or len(name) > 80:
+        return jsonify({"error": "O nome deve ter entre 2 e 80 caracteres."}), 400
+    if not re.fullmatch(r"[a-z0-9][a-z0-9._]{1,22}[a-z0-9]", username):
+        return jsonify({"error": "O usuário deve ter de 3 a 24 caracteres, começar e terminar com letra ou número e usar apenas letras, números, ponto ou sublinhado."}), 400
+    password = secrets.token_urlsafe(24)
+    salt = secrets.token_bytes(16)
+    try:
+        with user_db() as db:
+            cursor = db.execute(
+                """INSERT INTO ulvra_accounts
+                   (username, email, display_name, password_hash, password_salt, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?)""",
+                (username, f"{username}@ulvra.org", name, hash_access_password(password, salt), salt.hex(), utc_now())
+            )
+            user_id = cursor.lastrowid
+            account = db.execute(
+                """SELECT id, username, email, display_name, bio, avatar_filename,
+                          banner_filename, session_version, created_at
+                   FROM ulvra_accounts WHERE id = ?""", (user_id,)
+            ).fetchone()
+    except sqlite3.IntegrityError:
+        return jsonify({"error": "Esse nome de usuário já está em uso. Escolha outro."}), 409
+    session.clear()
+    session.permanent = True
+    session["ulvra_user_id"] = user_id
+    session["ulvra_session_version"] = account["session_version"]
+    session["ulvra_csrf"] = secrets.token_urlsafe(32)
+    return jsonify({"ok": True, "generated_password": password, "csrf": session["ulvra_csrf"],
+                    "user": ulvra_public_account(account), "next": "/register/profile"}), 201
+
+
+@app.post("/api/ulvra/auth/login")
+def ulvra_login():
+    if not ulvra_csrf_valid():
+        return jsonify({"error": "Sessão inválida. Atualize a página e tente novamente."}), 403
+    data = request.get_json(silent=True) or {}
+    identity = str(data.get("identity", "")).strip().lower()
+    password = data.get("password", "")
+    if not identity or not isinstance(password, str) or not password:
+        return jsonify({"error": "Informe seu usuário ou e-mail e sua senha."}), 400
+    ip = request.remote_addr or "unknown"
+    key = "ulvra:" + ip
+    now = time.time()
+    attempts = [stamp for stamp in login_attempts.get(key, []) if now - stamp < 600]
+    if len(attempts) >= 8:
+        login_attempts[key] = attempts
+        return jsonify({"error": "Muitas tentativas. Aguarde alguns minutos e tente novamente."}), 429
+    with user_db() as db:
+        account = db.execute(
+            """SELECT id, username, email, display_name, password_hash, password_salt,
+                      bio, avatar_filename, banner_filename, session_version, created_at
+               FROM ulvra_accounts WHERE username = ? OR email = ?""", (identity, identity)
+        ).fetchone()
+    valid = False
+    if account:
+        try:
+            valid = hmac.compare_digest(
+                hash_access_password(password, bytes.fromhex(account["password_salt"])),
+                account["password_hash"]
+            )
+        except (TypeError, ValueError):
+            valid = False
+    if not valid:
+        attempts.append(now)
+        login_attempts[key] = attempts
+        return jsonify({"error": "Usuário, e-mail ou senha incorretos."}), 401
+    login_attempts.pop(key, None)
+    session.clear()
+    session.permanent = True
+    session["ulvra_user_id"] = account["id"]
+    session["ulvra_session_version"] = account["session_version"]
+    session["ulvra_csrf"] = secrets.token_urlsafe(32)
+    return jsonify({"ok": True, "csrf": session["ulvra_csrf"], "user": ulvra_public_account(account), "next": "/"})
+
+
+@app.post("/api/ulvra/profile")
+def ulvra_update_profile():
+    if not ulvra_csrf_valid():
+        return jsonify({"error": "Sessão inválida. Atualize a página e tente novamente."}), 403
+    account = ulvra_account_for_session()
+    if not account:
+        return jsonify({"error": "Entre na sua conta novamente."}), 401
+    bio = " ".join(request.form.get("bio", "").split())
+    if len(bio) > 160:
+        return jsonify({"error": "A biografia deve ter até 160 caracteres."}), 400
+    try:
+        avatar = save_ulvra_image(request.files.get("avatar"), account["id"], "avatar")
+        banner = save_ulvra_image(request.files.get("banner"), account["id"], "banner")
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    with user_db() as db:
+        if avatar:
+            db.execute("UPDATE ulvra_accounts SET avatar_filename = ? WHERE id = ?", (avatar, account["id"]))
+        if banner:
+            db.execute("UPDATE ulvra_accounts SET banner_filename = ? WHERE id = ?", (banner, account["id"]))
+        db.execute("UPDATE ulvra_accounts SET bio = ? WHERE id = ?", (bio, account["id"]))
+        updated = db.execute(
+            """SELECT id, username, email, display_name, bio, avatar_filename,
+                      banner_filename, session_version, created_at
+               FROM ulvra_accounts WHERE id = ?""", (account["id"],)
+        ).fetchone()
+    return jsonify({"ok": True, "user": ulvra_public_account(updated)})
+
+
+@app.get("/api/ulvra/media/<int:user_id>/<kind>")
+def ulvra_profile_media(user_id, kind):
+    if kind not in ("avatar", "banner"):
+        return "", 404
+    column = "avatar_filename" if kind == "avatar" else "banner_filename"
+    with user_db() as db:
+        row = db.execute(f"SELECT {column} AS filename FROM ulvra_accounts WHERE id = ?", (user_id,)).fetchone()
+    if not row or not row["filename"]:
+        return "", 404
+    path = ULVRA_UPLOAD_ROOT / row["filename"]
+    if not path.is_file():
+        return "", 404
+    response = send_file(path, mimetype="image/webp", conditional=True, max_age=3600)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@app.post("/api/ulvra/auth/logout")
+def ulvra_logout():
+    if not ulvra_csrf_valid():
+        return jsonify({"error": "Sessão inválida. Atualize a página e tente novamente."}), 403
+    session.clear()
+    return jsonify({"ok": True, "next": "/login"})
+
+
 
 @app.before_request
 def enforce_site_access():
@@ -287,11 +506,6 @@ def enforce_site_access():
         return jsonify({"error": "O sistema de contas de usuários foi desativado."}), 410
     return None
 
-
-@app.get("/login")
-@app.get("/register")
-def access_page():
-    return redirect("/abyssd/")
 
 
 
@@ -827,21 +1041,29 @@ def admin_review_user(user_id, action):
 
 @app.get("/")
 def index():
+    if not ulvra_account_for_session():
+        return redirect("/login")
     return send_from_directory(ROOT, "index.html")
 
 
 @app.get("/register")
 def register_page():
+    if ulvra_account_for_session():
+        return redirect("/register/profile")
     return send_from_directory(ROOT, "register.html")
 
 
 @app.get("/login")
 def login_page():
+    if ulvra_account_for_session():
+        return redirect("/")
     return send_from_directory(ROOT, "login.html")
 
 
 @app.get("/register/profile")
 def profile_setup_page():
+    if not ulvra_account_for_session():
+        return redirect("/register")
     return send_from_directory(ROOT, "profile-setup.html")
 
 
