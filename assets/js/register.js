@@ -10,7 +10,7 @@
   let csrf = "";
   let created = false;
 
-  const cleanUsername = value => value.toLowerCase().replace(/[^a-z0-9._]/g, "").slice(0, 24);
+  const cleanUsername = value => value.toLowerCase().replace(/[^a-z0-9._]/g, "").replace(/^[._]+|[._]+$/g, "").slice(0, 24);
   const showMessage = (message, error = true) => {
     alertBox.textContent = message;
     alertBox.classList.add("visible");
