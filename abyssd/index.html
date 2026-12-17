@@ -17,24 +17,10 @@
       <a class="brand" href="/" aria-label="Abyssd.io - página inicial"><span class="brand-mark">a</span><span>abyssd<span class="brand-dot">.</span>io</span></a>
       <div class="topbar-search" role="search"><span>⌕</span><span>Encontre músicas, vídeos e muito mais</span></div>
       <div class="topbar-actions">
-        <button class="profile-avatar-button" id="profileAvatarButton" type="button" aria-label="Alterar foto de perfil" title="Alterar foto de perfil" hidden>
-          <img id="profileAvatarImage" alt="">
-          <span>Minha foto</span>
-        </button>
-        <input id="profileAvatarInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
         <span class="topbar-caption">MEDIA WORKSPACE</span>
       </div>
     </header>
 
-    <section class="permitted-users-section" id="permittedUsersSection" aria-label="Usuários permitidos">
-      <div class="permitted-users-label">
-        <strong>Usuários permitidos</strong>
-        <span id="permittedUsersCount"></span>
-      </div>
-      <div class="permitted-users-grid" id="permittedUsersGrid">
-        <div class="users-loading">Carregando usuários...</div>
-      </div>
-    </section>
 
     <section class="welcome-section" id="search">
       <div class="welcome-banner">
@@ -230,141 +216,6 @@
   });
   audio.addEventListener("play", syncToggle);
   audio.addEventListener("pause", syncToggle);
-})();
-</script>
-<script>
-(() => {
-  const grid = document.getElementById("permittedUsersGrid");
-  const count = document.getElementById("permittedUsersCount");
-  fetch("/api/public/users", {cache:"no-store"})
-    .then(response => {
-      if (!response.ok) throw new Error("Não foi possível carregar a lista.");
-      return response.json();
-    })
-    .then(data => {
-      const users = Array.isArray(data.users) ? data.users : [];
-      count.textContent = String(users.length) + (users.length === 1 ? " usuário" : " usuários");
-      grid.replaceChildren();
-      if (!users.length) {
-        const empty = document.createElement("p");
-        empty.className = "users-loading";
-        empty.textContent = "Nenhum usuário aprovado ainda.";
-        grid.append(empty);
-        return;
-      }
-      users.forEach(user => {
-        const card = document.createElement("article");
-        card.className = "permitted-user-card";
-        card.dataset.userId = String(user.id);
-        const avatar = document.createElement("div");
-        avatar.className = "permitted-user-avatar";
-        if (user.avatar) {
-          const image = document.createElement("img");
-          image.src = user.avatar;
-          image.alt = "Foto de " + user.name;
-          image.loading = "lazy";
-          image.onerror = () => {
-            image.remove();
-            avatar.textContent = (user.name || "?").trim().charAt(0).toUpperCase();
-          };
-          avatar.append(image);
-        } else {
-          avatar.textContent = (user.name || "?").trim().charAt(0).toUpperCase();
-        }
-        const name = document.createElement("strong");
-        name.textContent = user.name || "Usuário";
-        const status = document.createElement("span");
-        status.textContent = user.status === "blocked" ? "Usuário bloqueado" : "Acesso autorizado";
-        if (user.status === "blocked") card.classList.add("is-blocked");
-        card.append(avatar, name, status);
-        grid.append(card);
-      });
-    })
-    .catch(() => {
-      grid.replaceChildren();
-      const error = document.createElement("p");
-      error.className = "users-loading";
-      error.textContent = "Não foi possível carregar os usuários.";
-      grid.append(error);
-    });
-})();
-</script>
-<script>
-(() => {
-  const button = document.getElementById("profileAvatarButton");
-  const avatar = document.getElementById("profileAvatarImage");
-  const picker = document.getElementById("profileAvatarInput");
-  if (!button || !avatar || !picker) return;
-
-  let csrf = "";
-  fetch("/api/auth/status", {cache:"no-store"})
-    .then(response => response.json())
-    .then(data => {
-      csrf = data.csrf || "";
-      if (!data.authenticated || !data.user) return;
-      button.hidden = false;
-      if (data.user.avatar) {
-        avatar.src = data.user.avatar;
-      } else {
-        avatar.hidden = true;
-        button.classList.add("has-no-avatar");
-      }
-    })
-    .catch(() => {});
-
-  button.addEventListener("click", () => picker.click());
-  picker.addEventListener("change", async () => {
-    const file = picker.files && picker.files[0];
-    if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      window.alert("Selecione um arquivo de imagem.");
-      picker.value = "";
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      window.alert("A foto deve ter no máximo 5 MB.");
-      picker.value = "";
-      return;
-    }
-
-    button.disabled = true;
-    const oldLabel = button.querySelector("span").textContent;
-    button.querySelector("span").textContent = "Enviando...";
-    const form = new FormData();
-    form.append("avatar", file);
-
-    try {
-      const response = await fetch("/api/auth/avatar", {
-        method: "POST",
-        headers: {"X-CSRF-Token": csrf},
-        body: form
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || "Não foi possível atualizar a foto.");
-
-      avatar.src = data.avatar + (data.avatar.includes("?") ? "&" : "?") + "refresh=" + Date.now();
-      avatar.hidden = false;
-      button.classList.remove("has-no-avatar");
-
-      const card = document.querySelector('.permitted-user-card[data-user-id="' + data.user_id + '"]');
-      const cardAvatar = card && card.querySelector(".permitted-user-avatar");
-      if (cardAvatar) {
-        const image = document.createElement("img");
-        image.src = avatar.src;
-        image.alt = "Foto de perfil";
-        cardAvatar.replaceChildren(image);
-      }
-
-      button.querySelector("span").textContent = "Foto atualizada";
-      window.setTimeout(() => { button.querySelector("span").textContent = "Minha foto"; }, 2200);
-    } catch (error) {
-      window.alert(error.message || "Não foi possível atualizar a foto.");
-      button.querySelector("span").textContent = oldLabel;
-    } finally {
-      button.disabled = false;
-      picker.value = "";
-    }
-  });
 })();
 </script>
 </body>
