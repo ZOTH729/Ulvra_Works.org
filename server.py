@@ -283,6 +283,8 @@ def valid_user_csrf():
 def enforce_site_access():
     # O Abyssd é público. As rotas administrativas aplicam
     # sua própria proteção com @admin_required.
+    if request.path.startswith(("/api/auth/", "/api/public/users", "/api/users/")):
+        return jsonify({"error": "O sistema de contas de usuários foi desativado."}), 410
     return None
 
 
