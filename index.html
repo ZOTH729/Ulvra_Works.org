@@ -82,6 +82,7 @@
 
         <div class="sidebar-bottom">
           <a class="nav-item nav-settings" href="#configuracoes"><svg class="icon"><use href="#i-settings"/></svg><span>Configurações</span></a>
+          <button class="nav-item nav-settings" id="logoutButton" type="button"><svg class="icon"><use href="#i-close"/></svg><span>Sair</span></button>
           <span class="sidebar-version">ULVRA NETWORK · 2026</span>
         </div>
       </aside>
@@ -308,6 +309,31 @@
       document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
       link.classList.add('active');
     }));
+  </script>
+  <script>
+    (() => {
+      fetch("/api/ulvra/auth/status").then(r => r.json()).then(data => {
+        if (!data.authenticated) { location.replace("/login"); return; }
+        const user = data.user;
+        document.querySelectorAll(".avatar-self").forEach(el => {
+          el.textContent = user.display_name?.slice(0,1).toUpperCase() || "U";
+          if (user.avatar) el.style.backgroundImage = "url('" + user.avatar + "')";
+        });
+        const summary = document.querySelector(".profile-summary");
+        if (summary) {
+          const name = summary.querySelector("strong");
+          const handle = summary.querySelector("span:not(.avatar)");
+          if (name) name.textContent = user.display_name;
+          if (handle) handle.textContent = "@" + user.username;
+          summary.querySelector(".avatar")?.addEventListener("click", () => location.href = "/register/profile");
+        }
+        document.querySelector(".profile-button")?.addEventListener("click", () => location.href = "/register/profile");
+        document.getElementById("logoutButton")?.addEventListener("click", async () => {
+          await fetch("/api/ulvra/auth/logout", {method:"POST",headers:{"X-CSRF-Token":data.csrf}});
+          location.replace("/login");
+        });
+      }).catch(() => location.replace("/login"));
+    })();
   </script>
 </body>
 </html>
